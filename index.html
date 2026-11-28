@@ -1329,7 +1329,6 @@ function openMenu(){
     <div class="menu-list">
       <button class="menu-item" data-m="templates"><span class="e">📋</span><span class="t">Skabeloner & retter<small>Tilføj alle ingredienser med ét tryk</small></span><span class="r">${state.templates.length}</span></button>
       <button class="menu-item" data-m="catalog"><span class="e">⭐</span><span class="t">Faste varer<small>Det I plejer at købe — marker favoritter</small></span><span class="r">${Object.keys(state.catalog).length}</span></button>
-      <button class="menu-item" data-m="share"><span class="e">📤</span><span class="t">Del "${esc(list.name)}"<small>Send listen som tekst (SMS, Messenger…)</small></span></button>
     </div>
     <div class="menu-list">
       <button class="menu-item" data-m="edit-list"><span class="e">${esc(list.icon)}</span><span class="t">Rediger "${esc(list.name)}"<small>Navn, ikon eller slet</small></span></button>
@@ -1355,7 +1354,6 @@ function openMenu(){
       const m = b.dataset.m;
       if(m === 'templates') openTemplates();
       if(m === 'catalog') openCatalog();
-      if(m === 'share') shareList();
       if(m === 'edit-list') openListSheet(list.id);
       if(m === 'reorder-lists') openReorderLists();
       if(m === 'cat-order') openCategories();
@@ -1585,26 +1583,6 @@ function openHelp(){
       <div class="menu-item"><span class="e">🛒</span><span class="t">Handl-knappen<small>Store knapper, fremdrift og skærmen holdes tændt mens du handler</small></span></div>
       <div class="menu-item"><span class="e">📱</span><span class="t">Føj til hjemmeskærm<small>Safari: Del → "Føj til hjemmeskærm". Så åbner den som en app</small></span></div>
     </div>`);
-}
-
-async function shareList(){
-  const list = currentList();
-  const open = listItems(list.id).filter(i => !i.checked);
-  const order = categoryOrder();
-  open.sort((a,b) => order.indexOf(a.category) - order.indexOf(b.category));
-  let text = `${list.icon} ${list.name}\n`, lastCat = null;
-  for(const i of open){
-    if(i.category !== lastCat){ text += `\n${catEmoji(i.category)} ${i.category}\n`; lastCat = i.category; }
-    text += `☐ ${i.qty ? i.qty + ' ' : ''}${i.name}${i.note ? ' (' + i.note + ')' : ''}\n`;
-  }
-  if(!open.length) text += '\n(Listen er tom)\n';
-  try{
-    if(navigator.share){ await navigator.share({title: list.name, text}); }
-    else { await navigator.clipboard.writeText(text); showToast('Listen er kopieret'); }
-  }catch(err){
-    if(err && err.name === 'AbortError') return;
-    try{ await navigator.clipboard.writeText(text); showToast('Listen er kopieret'); }catch{ showToast('Kunne ikke dele listen'); }
-  }
 }
 
 /* =========================================================

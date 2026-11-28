@@ -16,7 +16,7 @@ Samme opsætning som budgetoverblik: én `index.html` (ingen build), hostet på 
 - Handletilstand: store knapper, fremdrift, ca. pris og skærmen holdes tændt
 - Billigste pris: notér pris + mængde (set eller købt, og hvor) — kilo-/literprisen beregnes, og den billigste pris og laveste kilopris vises på listen
 - Skabeloner/retter (fx Taco-fredag) der lægger alle ingredienser på listen
-- Del listen som tekst, lys/mørk tilstand, kan installeres på hjemmeskærmen (PWA)
+- Lys/mørk tilstand, kan installeres på hjemmeskærmen (PWA)
 
 ## Database
 Se `supabase/schema.sql`.
