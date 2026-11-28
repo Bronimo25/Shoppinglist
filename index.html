@@ -231,6 +231,8 @@
   .auth-logo{width:64px;height:64px;border-radius:16px;display:block;margin:0 auto 1rem;}
   .auth h2{font-family:'Source Serif 4',Georgia,serif;text-align:center;font-size:1.7rem;margin:0 0 .3rem;}
   .auth p.lead{text-align:center;color:var(--muted);margin:0 0 1.6rem;font-size:.93rem;}
+  .auth .forgot{text-align:center;margin-top:.9rem;}
+  .auth .err.ok{color:var(--positive);}
   .auth .err{color:var(--urgent);font-size:.86rem;min-height:1.3em;margin:.2rem 0 .7rem;text-align:center;}
 
   @media (min-width:760px){
@@ -255,6 +257,17 @@
       <button class="btn secondary" id="authSignupBtn" type="button">Opret konto</button>
       <button class="btn" id="authLoginBtn" type="button">Log ind</button>
     </div>
+    <div class="forgot"><button class="link-btn" id="authForgotBtn" type="button">Glemt adgangskode?</button></div>
+  </div>
+  <!-- Ny adgangskode (vises når man kommer fra linket i nulstillings-mailen) -->
+  <div class="auth-card hidden" id="recoveryCard">
+    <img class="auth-logo" src="icons/icon-192.png" alt="">
+    <h2>Ny adgangskode</h2>
+    <p class="lead">Vælg en ny adgangskode til din konto. Den gælder også i Budgetoverblik.</p>
+    <div class="field"><label for="newPassword">Ny adgangskode</label><input type="password" id="newPassword" autocomplete="new-password" minlength="6"></div>
+    <div class="field"><label for="newPassword2">Gentag adgangskode</label><input type="password" id="newPassword2" autocomplete="new-password"></div>
+    <div class="err" id="recoveryError"></div>
+    <div class="btns"><button class="btn" id="recoverySaveBtn" type="button">Gem ny adgangskode</button></div>
   </div>
 </div>
 
@@ -1773,20 +1786,60 @@ if(!window.supabase || typeof window.supabase.createClient !== 'function'){
   if(ls.get('indkob-cache', null)){ $('auth').classList.add('hidden'); $('app').classList.remove('hidden'); loadCache(); render(); showToast('Offline — viser seneste kendte liste'); }
   else showAuth('Kunne ikke indlæse — tjek internetforbindelsen og genindlæs siden.');
 } else {
+  // Kommer vi fra linket i "glemt adgangskode"-mailen? (skal læses før supabase-js rydder adresselinjen)
+  let recoveryMode = /type=recovery/.test(location.hash + location.search);
   sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  const showRecovery = () => {
+    $('auth').classList.remove('hidden'); $('app').classList.add('hidden');
+    document.querySelector('#auth .auth-card:not(#recoveryCard)').classList.add('hidden');
+    $('recoveryCard').classList.remove('hidden');
+    setTimeout(() => $('newPassword').focus(), 100);
+  };
+  // Udløbet/ugyldigt link: supabase sender fejlen tilbage i adressen
+  const hashErr = new URLSearchParams(location.hash.slice(1)).get('error_description');
+  if(hashErr){ recoveryMode = false; history.replaceState(null, '', location.pathname); showAuth('Linket virker ikke længere (' + hashErr.replace(/\+/g, ' ') + '). Bed om et nyt med "Glemt adgangskode?".'); }
   sb.auth.onAuthStateChange((event, session) => {
+    if(event === 'PASSWORD_RECOVERY'){ recoveryMode = true; showRecovery(); return; }
+    if(session && recoveryMode){ showRecovery(); return; }
     if(session) setTimeout(boot, 0); // uden for auth-callback, jf. supabase-js anbefaling
     else if(!navigator.onLine && ls.get('indkob-cache', null)){ $('auth').classList.add('hidden'); $('app').classList.remove('hidden'); loadCache(); render(); }
     else { booted = false; showAuth(); }
   });
   const doLogin = async () => {
     const email = $('authEmail').value.trim(), password = $('authPassword').value;
+    $('authError').classList.remove('ok');
     if(!email || !password){ $('authError').textContent = 'Udfyld e-mail og adgangskode.'; return; }
     $('authError').textContent = 'Logger ind…';
     const { error } = await sb.auth.signInWithPassword({email, password});
     $('authError').textContent = error ? (error.message === 'Invalid login credentials' ? 'Forkert e-mail eller adgangskode.' : error.message) : '';
   };
   $('authLoginBtn').addEventListener('click', doLogin);
+  $('authForgotBtn').addEventListener('click', async () => {
+    const email = $('authEmail').value.trim();
+    const el = $('authError'); el.classList.remove('ok');
+    if(!email || !email.includes('@')){ el.textContent = 'Skriv din e-mail i feltet ovenfor og tryk igen.'; $('authEmail').focus(); return; }
+    el.textContent = 'Sender mail…';
+    const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
+    if(error){ el.textContent = /rate|seconds|limit/i.test(error.message) ? 'Der er sendt for mange mails lige nu — vent lidt og prøv igen.' : error.message; return; }
+    el.classList.add('ok');
+    el.textContent = `Hvis ${email} har en konto, er der sendt en mail med et link til at vælge ny adgangskode. Tjek også spam.`;
+  });
+  const saveNewPassword = async () => {
+    const p1 = $('newPassword').value, p2 = $('newPassword2').value, el = $('recoveryError');
+    if(p1.length < 6){ el.textContent = 'Adgangskoden skal være mindst 6 tegn.'; return; }
+    if(p1 !== p2){ el.textContent = 'De to adgangskoder er ikke ens.'; return; }
+    el.textContent = 'Gemmer…';
+    const { error } = await sb.auth.updateUser({ password: p1 });
+    if(error){ el.textContent = /different from the old/i.test(error.message) ? 'Vælg en anden adgangskode end den gamle.' : error.message; return; }
+    recoveryMode = false;
+    history.replaceState(null, '', location.pathname);
+    $('recoveryCard').classList.add('hidden');
+    document.querySelector('#auth .auth-card:not(#recoveryCard)').classList.remove('hidden');
+    booted = false; boot();
+    showToast('Ny adgangskode gemt — du er logget ind');
+  };
+  $('recoverySaveBtn').addEventListener('click', saveNewPassword);
+  $('newPassword2').addEventListener('keydown', e => { if(e.key === 'Enter') saveNewPassword(); });
   $('authPassword').addEventListener('keydown', e => { if(e.key === 'Enter') doLogin(); });
   $('authSignupBtn').addEventListener('click', async () => {
     const email = $('authEmail').value.trim(), password = $('authPassword').value;
