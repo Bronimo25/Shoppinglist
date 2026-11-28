@@ -8,7 +8,7 @@ Samme opsætning som budgetoverblik: én `index.html` (ingen build), hostet på 
 ## Funktioner
 - Flere lister (Indkøb, Byggemarked, Fest …) med antal på hver
 - Hurtig tilføjelse: `2 l mælk`, `mælk 2l`, `brød, æg og smør`, `!kaffe` (vigtig)
-- Automatisk kategori + sortering efter butikkens rækkefølge (kan tilpasses)
+- Automatisk kategori + sortering efter butikkens rækkefølge. Egne kategorier kan oprettes, omdøbes, slettes og sorteres (fælles for familien)
 - Forslag mens man skriver, "Ofte købt" og ⭐ faste varer
 - Tryk = i kurven, swipe til venstre = slet, fortryd på alt
 - Live-synkronisering mellem telefoner (Supabase Realtime) + besked når en anden tilføjer noget

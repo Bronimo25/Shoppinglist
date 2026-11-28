@@ -176,6 +176,7 @@
   .cat-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:.4rem;}
   .cat-opt{border:1.5px solid var(--line);background:var(--bg-alt);border-radius:12px;padding:.5rem .3rem;font-size:.74rem;display:flex;flex-direction:column;align-items:center;gap:.15rem;line-height:1.15;text-align:center;}
   .cat-opt .e{font-size:1.25rem;}
+  .cat-opt.new-cat{border-style:dashed;color:var(--muted);}
   .cat-opt.sel{border-color:var(--accent);background:var(--accent-soft);font-weight:600;}
 
   .menu-list{background:var(--bg-alt);border:1px solid var(--line);border-radius:16px;overflow:hidden;margin-bottom:1rem;}
@@ -312,7 +313,9 @@ const CATEGORIES = [
   {name:'Apotek', e:'💊'},
   {name:'Andet', e:'📦'},
 ];
-const CAT_EMOJI = Object.fromEntries(CATEGORIES.map(c => [c.name, c.e]));
+const DEFAULT_EMOJI = Object.fromEntries(CATEGORIES.map(c => [c.name, c.e]));
+const catEmoji = name => (state.categories.find(c => c.name === name) || {}).emoji || DEFAULT_EMOJI[name] || '📦';
+const CAT_EMOJI_CHOICES = ['🥕','🍎','🥖','🥛','🧀','🥚','🥩','🐟','🥓','❄️','🧊','🥫','🍝','🧂','🍫','🍿','🥤','☕','🍷','🍺','🧻','🧽','🧴','🪥','🍼','🐾','🔨','💊','🌱','🎉','🎄','🏠','🧺','📦'];
 
 // Nøgleord → kategori. Brugerens egne valg huskes i shopping_catalog og vinder altid over disse.
 const KEYWORDS = {
@@ -359,6 +362,9 @@ function guessCategory(name){
   const k = keyOf(name);
   const known = state.catalog[k];
   if(known && known.category) return known.category;
+  return resolveBuiltin(keywordCategory(k));
+}
+function keywordCategory(k){
   for(const [w, cat] of KEYWORD_LIST){
     if(k === w || k.startsWith(w + ' ') || k.endsWith(' ' + w) || k.includes(' ' + w + ' ')) return cat;
   }
@@ -366,6 +372,16 @@ function guessCategory(name){
   for(const [w, cat] of KEYWORD_LIST){ if(w.length >= 3 && k.endsWith(w)) return cat; }
   for(const [w, cat] of KEYWORD_LIST){ if(w.length >= 4 && k.startsWith(w)) return cat; }
   return 'Andet';
+}
+// Nøgleordene peger på de oprindelige kategorinavne — find den kategori, de svarer til nu (også hvis den er omdøbt)
+function fallbackCategory(){
+  const names = categoryOrder();
+  return names.includes('Andet') ? 'Andet' : names[names.length - 1] || 'Andet';
+}
+function resolveBuiltin(key){
+  if(!state.categories.length) return key;
+  const c = state.categories.find(x => x.builtin_key === key) || state.categories.find(x => x.name === key);
+  return c ? c.name : fallbackCategory();
 }
 
 // "2 l mælk", "mælk 2l", "3x bananer", "bananer x3", "500 g hakket oksekød", "!mælk" (vigtig)
@@ -399,28 +415,26 @@ function bumpQty(qty, delta){
 }
 
 function categoryOrder(){
-  const saved = ls.get('indkob-cat-order', null);
-  const names = CATEGORIES.map(c => c.name);
-  if(!Array.isArray(saved)) return names;
-  return [...saved.filter(n => names.includes(n)), ...names.filter(n => !saved.includes(n))];
+  if(state.categories.length) return [...state.categories].sort((a,b) => a.position - b.position).map(c => c.name);
+  return CATEGORIES.map(c => c.name);
 }
 
 /* =========================================================
    Tilstand + lokal cache (appen åbner med det samme, også offline)
    ========================================================= */
 const state = {
-  lists: [], items: [], catalog: {}, templates: [], prices: [],
+  lists: [], items: [], catalog: {}, templates: [], prices: [], categories: [],
   currentListId: ls.get('indkob-current-list', null),
   me: ls.get('indkob-me', ''),
   basketOpen: ls.get('indkob-basket-open', false),
   shopping: false,
 };
 function saveCache(){
-  ls.set('indkob-cache', {lists: state.lists, items: state.items, catalog: state.catalog, templates: state.templates, prices: state.prices});
+  ls.set('indkob-cache', {lists: state.lists, items: state.items, catalog: state.catalog, templates: state.templates, prices: state.prices, categories: state.categories});
 }
 function loadCache(){
   const c = ls.get('indkob-cache', null);
-  if(c){ Object.assign(state, {lists: c.lists||[], items: c.items||[], catalog: c.catalog||{}, templates: c.templates||[], prices: c.prices||[]}); }
+  if(c){ Object.assign(state, {lists: c.lists||[], items: c.items||[], catalog: c.catalog||{}, templates: c.templates||[], prices: c.prices||[], categories: c.categories||[]}); }
 }
 const currentList = () => state.lists.find(l => l.id === state.currentListId) || state.lists[0];
 const listItems = id => state.items.filter(i => i.list_id === id);
@@ -429,7 +443,7 @@ const listItems = id => state.items.filter(i => i.list_id === id);
    Supabase + skrive-kø (optimistisk UI, tåler dårlig dækning i butikken)
    ========================================================= */
 let sb = null;
-const PK = {shopping_lists:'id', shopping_items:'id', shopping_templates:'id', shopping_catalog:'name_key', shopping_prices:'id'};
+const PK = {shopping_lists:'id', shopping_items:'id', shopping_templates:'id', shopping_catalog:'name_key', shopping_prices:'id', shopping_categories:'id'};
 let queue = ls.get('indkob-queue', []);
 const touched = new Map(); // id → tidspunkt for seneste lokale ændring (så ekko fra realtime ikke "blinker" tilbage)
 let flushing = false;
@@ -488,23 +502,24 @@ async function refreshFromServer(){
   if(!sb) return;
   await flush();
   if(queue.length) return; // stadig offline — behold lokale data
-  const [l, i, c, t, pr] = await Promise.all([
+  const [l, i, c, t, pr, cg] = await Promise.all([
     sb.from('shopping_lists').select('*').order('position'),
     sb.from('shopping_items').select('*'),
     sb.from('shopping_catalog').select('*'),
     sb.from('shopping_templates').select('*').order('created_at'),
     sb.from('shopping_prices').select('*').order('seen_at', {ascending: false}),
+    sb.from('shopping_categories').select('*').order('position'),
   ]);
-  const err = l.error || i.error || c.error || t.error || pr.error;
+  const err = l.error || i.error || c.error || t.error || pr.error || cg.error;
   if(err){ if(!isNetworkError(err)) showToast('Kunne ikke hente data: ' + err.message); return; }
-  state.lists = l.data; state.items = i.data; state.templates = t.data; state.prices = pr.data;
+  state.lists = l.data; state.items = i.data; state.templates = t.data; state.prices = pr.data; state.categories = cg.data;
   state.catalog = Object.fromEntries(c.data.map(r => [r.name_key, r]));
   if(!state.lists.length){ await createList('Indkøb', '🛒'); }
   saveCache(); render();
 }
 
 function subscribeRealtime(){
-  const tables = ['shopping_lists','shopping_items','shopping_catalog','shopping_templates','shopping_prices'];
+  const tables = ['shopping_lists','shopping_items','shopping_catalog','shopping_templates','shopping_prices','shopping_categories'];
   let ch = sb.channel('indkob');
   for(const table of tables){
     ch = ch.on('postgres_changes', {event:'*', schema:'public', table}, payload => applyRemote(table, payload));
@@ -521,12 +536,12 @@ function applyRemote(table, payload){
   if(table === 'shopping_catalog'){
     if(payload.eventType === 'DELETE') delete state.catalog[id]; else state.catalog[id] = row;
   } else {
-    const key = {shopping_lists:'lists', shopping_items:'items', shopping_templates:'templates', shopping_prices:'prices'}[table];
+    const key = {shopping_lists:'lists', shopping_items:'items', shopping_templates:'templates', shopping_prices:'prices', shopping_categories:'categories'}[table];
     const arr = state[key];
     const idx = arr.findIndex(r => r.id === id);
     if(payload.eventType === 'DELETE'){ if(idx >= 0) arr.splice(idx, 1); }
     else if(idx >= 0) arr[idx] = row; else arr.push(row);
-    if(table === 'shopping_lists') arr.sort((a,b) => a.position - b.position);
+    if(table === 'shopping_lists' || table === 'shopping_categories') arr.sort((a,b) => a.position - b.position);
     if(table === 'shopping_prices') arr.sort((a,b) => (b.seen_at||'').localeCompare(a.seen_at||''));
     if(table === 'shopping_items' && payload.eventType === 'INSERT' && row.added_by && row.added_by !== state.me){
       const list = state.lists.find(l => l.id === row.list_id);
@@ -891,7 +906,7 @@ function render(){
     });
     for(const cat of cats){
       const rows = groups[cat].sort((a,b) => (b.urgent - a.urgent) || (a.created_at||'').localeCompare(b.created_at||''));
-      html += `<section class="cat"><div class="cat-head"><span>${CAT_EMOJI[cat] || '📦'}</span><span>${esc(cat)}</span><span class="n">${rows.length}</span></div>
+      html += `<section class="cat"><div class="cat-head"><span>${catEmoji(cat)}</span><span>${esc(cat)}</span><span class="n">${rows.length}</span></div>
         <div class="card">${rows.map(itemHTML).join('')}</div></section>`;
     }
     if(!state.shopping && open.length < 8) html += quickAddHTML(list.id, 8);
@@ -953,8 +968,8 @@ function renderSuggestions(){
     .sort((a,b) => (a.s - b.s) || (b.c.favorite - a.c.favorite) || (b.c.use_count - a.c.use_count))
     .slice(0, 8);
   const cat = guessCategory(p.name);
-  let html = `<button class="sugg new" data-sugg-new type="button"><span class="cat-emoji">${CAT_EMOJI[cat] || '📦'}</span>${esc(p.name)}${p.qty ? ' · ' + esc(p.qty) : ''}</button>`;
-  html += matches.map(({c}) => `<button class="sugg" data-sugg="${esc(c.name_key)}" type="button"><span class="cat-emoji">${CAT_EMOJI[c.category] || '📦'}</span>${esc(c.name)}${onList.has(c.name_key) ? ' ✓' : ''}</button>`).join('');
+  let html = `<button class="sugg new" data-sugg-new type="button"><span class="cat-emoji">${catEmoji(cat)}</span>${esc(p.name)}${p.qty ? ' · ' + esc(p.qty) : ''}</button>`;
+  html += matches.map(({c}) => `<button class="sugg" data-sugg="${esc(c.name_key)}" type="button"><span class="cat-emoji">${catEmoji(c.category)}</span>${esc(c.name)}${onList.has(c.name_key) ? ' ✓' : ''}</button>`).join('');
   box.innerHTML = html;
 }
 addInput.addEventListener('input', renderSuggestions);
@@ -1096,7 +1111,140 @@ $('sheetClose').addEventListener('click', closeSheet);
 document.addEventListener('keydown', e => { if(e.key === 'Escape') closeSheet(); });
 
 function catPickerHTML(selected){
-  return `<div class="cat-grid">${categoryOrder().map(n => `<button type="button" class="cat-opt${n === selected ? ' sel' : ''}" data-cat="${esc(n)}"><span class="e">${CAT_EMOJI[n]}</span>${esc(n)}</button>`).join('')}</div>`;
+  const names = categoryOrder();
+  if(selected && !names.includes(selected)) names.push(selected);
+  return `<div class="cat-grid">${names.map(n => `<button type="button" class="cat-opt${n === selected ? ' sel' : ''}" data-cat="${esc(n)}"><span class="e">${catEmoji(n)}</span>${esc(n)}</button>`).join('')}
+    <button type="button" class="cat-opt new-cat" data-newcat><span class="e">＋</span>Ny kategori</button></div>`;
+}
+// Gør et kategorivalg interaktivt (inkl. "Ny kategori" direkte i vælgeren). onPick(name) kaldes ved valg.
+function wireCatPicker(container, getSelected, onPick){
+  container.addEventListener('click', async e => {
+    const nb = e.target.closest('[data-newcat]');
+    if(nb){
+      const name = capitalize(prompt('Navn på ny kategori (fx Frugt til madpakker, Netto-varer):') || '');
+      if(!name) return;
+      const row = await createCategory(name);
+      if(!row) return;
+      container.innerHTML = catPickerHTML(row.name);
+      onPick(row.name);
+      return;
+    }
+    const b = e.target.closest('[data-cat]'); if(!b) return;
+    container.querySelectorAll('[data-cat]').forEach(x => x.classList.toggle('sel', x === b));
+    onPick(b.dataset.cat);
+  });
+}
+
+/* =========================================================
+   Kategorier: opret, omdøb, slet og sorter (fælles for hele familien)
+   ========================================================= */
+function ensureCategoriesSeeded(){
+  if(state.categories.length) return;
+  state.categories = CATEGORIES.map((c, i) => ({id: uuid(), name: c.name, emoji: c.e, position: i, builtin_key: c.name}));
+  state.categories.forEach(row => enqueue({kind:'upsert', table:'shopping_categories', row}));
+}
+async function createCategory(name, emoji){
+  ensureCategoriesSeeded();
+  if(state.categories.some(c => c.name.toLowerCase() === name.toLowerCase())){ showToast(`"${name}" findes allerede`); return state.categories.find(c => c.name.toLowerCase() === name.toLowerCase()); }
+  const row = {id: uuid(), name, emoji: emoji || '📦', position: Math.max(-1, ...state.categories.map(c => c.position)) + 1, builtin_key: null};
+  state.categories.push(row);
+  enqueue({kind:'upsert', table:'shopping_categories', row});
+  saveCache(); render();
+  return row;
+}
+function saveCategoryPositions(){
+  state.categories.forEach((c, i) => { if(c.position !== i){ c.position = i; enqueue({kind:'upsert', table:'shopping_categories', row: {...c}}); } });
+  saveCache(); render();
+}
+// Flyt alle varer (på lister og i faste varer) fra én kategori til en anden — lokalt og på serveren
+async function moveCategoryItems(from, to){
+  state.items.forEach(i => { if(i.category === from) i.category = to; });
+  Object.values(state.catalog).forEach(c => { if(c.category === from) c.category = to; });
+  await flush();
+  const { error } = await sb.rpc('shopping_move_category', {old_name: from, new_name: to});
+  if(error){ showToast('Kunne ikke flytte varerne — er du online?'); return false; }
+  return true;
+}
+
+function openCategories(){
+  ensureCategoriesSeeded();
+  const sorted = () => state.categories.sort((a,b) => a.position - b.position);
+  const counts = name => Object.values(state.catalog).filter(c => c.category === name).length;
+  const draw = () => sorted().map((c, i) => `<div class="menu-item">
+      <button class="act" data-cedit="${c.id}" type="button" aria-label="Rediger" style="font-size:1.3rem;">${esc(c.emoji)}</button>
+      <span class="t" data-cedit="${c.id}">${esc(c.name)}<small>${counts(c.name)} varer</small></span>
+      <button class="act" data-up="${i}" type="button" ${i === 0 ? 'disabled style="opacity:.3"' : ''} aria-label="Flyt op">↑</button>
+      <button class="act" data-down="${i}" type="button" ${i === state.categories.length - 1 ? 'disabled style="opacity:.3"' : ''} aria-label="Flyt ned">↓</button></div>`).join('');
+  openSheet('Kategorier', `
+    <p class="muted" style="margin-top:0;">Rækkefølgen her er den rækkefølge, listen vises i. Sæt den som I går rundt i butikken. Den deles mellem jeres telefoner.</p>
+    <div class="menu-list" id="coList">${draw()}</div>
+    <div class="btns"><button class="btn" id="coNew" type="button">＋ Ny kategori</button></div>
+    <p class="muted" style="margin-top:1rem;"><b>Hvilken kategori kommer en vare i?</b> Appen gætter ud fra navnet første gang. Er det forkert, så tryk på <b>⋯</b> ved varen og vælg en anden kategori. Appen husker valget, så varen havner det rigtige sted næste gang. Under <b>Faste varer</b> kan du også ændre kategori uden at varen er på listen.</p>
+  `, body => {
+    $('coList').addEventListener('click', e => {
+      const ed = e.target.closest('[data-cedit]');
+      if(ed){ openCategoryEdit(ed.dataset.cedit); return; }
+      const up = e.target.closest('[data-up]'), down = e.target.closest('[data-down]');
+      const i = up ? +up.dataset.up : down ? +down.dataset.down : -1; if(i < 0) return;
+      const j = up ? i - 1 : i + 1; const arr = sorted(); if(j < 0 || j >= arr.length) return;
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+      saveCategoryPositions(); $('coList').innerHTML = draw();
+    });
+    $('coNew').addEventListener('click', () => openCategoryEdit(null));
+  });
+}
+
+function openCategoryEdit(id){
+  const c = id ? state.categories.find(x => x.id === id) : null;
+  let emoji = c ? c.emoji : '📦';
+  const others = categoryOrder().filter(n => !c || n !== c.name);
+  const n = c ? Object.values(state.catalog).filter(x => x.category === c.name).length + state.items.filter(x => x.category === c.name).length : 0;
+  openSheet(c ? 'Rediger kategori' : 'Ny kategori', `
+    <div class="field"><label for="cgName">Navn</label><input id="cgName" value="${c ? esc(c.name) : ''}" placeholder="fx Frugt til madpakker, Netto-varer" autocapitalize="sentences"></div>
+    <div class="field"><label>Ikon</label><div class="icon-pick" id="cgEmoji">${CAT_EMOJI_CHOICES.map(e => `<button type="button" data-emo="${e}" class="${e === emoji ? 'sel' : ''}">${e}</button>`).join('')}
+      <input id="cgEmojiOwn" maxlength="4" placeholder="egen" style="width:64px;height:44px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg-alt);text-align:center;font-size:1.2rem;" value="${CAT_EMOJI_CHOICES.includes(emoji) ? '' : esc(emoji)}"></div></div>
+    <div class="btns"><button class="btn" id="cgSave" type="button">${c ? 'Gem' : 'Opret kategori'}</button></div>
+    ${c ? `<div class="section-label">Slet kategori</div>
+      <div class="field"><label for="cgMove">Flyt ${n} ${n === 1 ? 'vare' : 'varer'} til</label><select id="cgMove">${others.map(o => `<option${o === fallbackCategory() ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select></div>
+      <div class="btns"><button class="btn danger" id="cgDelete" type="button" ${others.length ? '' : 'disabled'}>Slet "${esc(c.name)}"</button></div>` : ''}
+  `, body => {
+    $('cgEmoji').addEventListener('click', e => { const b = e.target.closest('[data-emo]'); if(!b) return; emoji = b.dataset.emo; $('cgEmojiOwn').value = ''; $('cgEmoji').querySelectorAll('[data-emo]').forEach(x => x.classList.toggle('sel', x === b)); });
+    $('cgEmojiOwn').addEventListener('input', e => { if(e.target.value.trim()){ emoji = e.target.value.trim(); $('cgEmoji').querySelectorAll('[data-emo]').forEach(x => x.classList.remove('sel')); } });
+    $('cgSave').addEventListener('click', async () => {
+      const name = capitalize($('cgName').value);
+      if(!name){ $('cgName').focus(); return; }
+      if(!c){ await createCategory(name, emoji); openCategories(); return; }
+      if(name !== c.name && state.categories.some(x => x.id !== c.id && x.name.toLowerCase() === name.toLowerCase())){ showToast(`"${name}" findes allerede`); return; }
+      const old = c.name;
+      Object.assign(c, {name, emoji});
+      enqueue({kind:'upsert', table:'shopping_categories', row: {...c}});
+      if(name !== old) await moveCategoryItems(old, name);
+      saveCache(); render(); openCategories();
+    });
+    if($('cgDelete')) $('cgDelete').addEventListener('click', async () => {
+      const to = $('cgMove').value;
+      if(!confirm(`Slet "${c.name}" og flyt varerne til "${to}"?`)) return;
+      if(!(await moveCategoryItems(c.name, to))) return;
+      state.categories = state.categories.filter(x => x.id !== c.id);
+      enqueue({kind:'delete', table:'shopping_categories', id: c.id});
+      saveCategoryPositions(); openCategories();
+      showToast(`"${c.name}" slettet`);
+    });
+    if(!c) setTimeout(() => $('cgName').focus(), 280);
+  });
+}
+
+// Skift kategori for en fast vare (og samme vare på listerne)
+function openCatalogCategory(key){
+  const c = state.catalog[key]; if(!c) return;
+  openSheet(c.name, `<p class="muted" style="margin-top:0;">Vælg kategori. Varen havner her fremover, også når den tilføjes igen.</p><div id="ccPick">${catPickerHTML(c.category)}</div>`, body => {
+    wireCatPicker($('ccPick'), () => c.category, name => {
+      c.category = name; enqueue({kind:'upsert', table:'shopping_catalog', row: {...c}});
+      state.items.filter(i => keyOf(i.name) === key && i.category !== name).forEach(i => { i.category = name; enqueue({kind:'upsert', table:'shopping_items', row: {...i}}); });
+      saveCache(); render(); openCatalog();
+      showToast(`${c.name} → ${name}`);
+    });
+  });
 }
 
 function openItemSheet(id){
@@ -1111,15 +1259,13 @@ function openItemSheet(id){
     <button type="button" class="price-card" id="fPrices"><span class="e">🏷</span><span class="t"><b>Billigste pris</b><small>${bestSummary(keyOf(it.name)) || 'Notér pris og kilopris — set eller købt'}</small></span><span class="r">›</span></button>
     <div class="field"><label for="fNote">Note</label><input id="fNote" value="${esc(it.note)}" placeholder="fx økologisk, det store glas…"></div>
     <label class="toggle-row"><span>🔴 Vigtig — må ikke glemmes</span><span class="switch"><input type="checkbox" id="fUrgent"${it.urgent ? ' checked' : ''}><span></span></span></label>
-    <div class="field"><label>Kategori</label>${catPickerHTML(it.category)}</div>
+    <div class="field"><label>Kategori</label><div id="fCat">${catPickerHTML(it.category)}</div></div>
     <div class="field"><label for="fList">Liste</label><select id="fList">${listOpts}</select></div>
     <div class="btns"><button class="btn danger" id="fDelete" type="button">Slet</button><button class="btn" id="fSave" type="button">Gem</button></div>
     ${it.added_by ? `<p class="muted" style="text-align:center;margin-top:1rem;">Tilføjet af ${esc(it.added_by)}${it.created_at ? ' · ' + new Date(it.created_at).toLocaleDateString('da-DK', {day:'numeric', month:'short'}) : ''}</p>` : ''}
   `, body => {
     let cat = it.category;
-    body.querySelectorAll('[data-cat]').forEach(b => b.addEventListener('click', () => {
-      cat = b.dataset.cat; body.querySelectorAll('[data-cat]').forEach(x => x.classList.toggle('sel', x === b));
-    }));
+    wireCatPicker($('fCat'), () => cat, name => { cat = name; });
     body.querySelectorAll('[data-step]').forEach(b => b.addEventListener('click', () => { $('fQty').value = bumpQty($('fQty').value, Number(b.dataset.step)); }));
     $('fDelete').addEventListener('click', () => { closeSheet(); deleteItem(id); });
     $('fPrices').addEventListener('click', () => openPriceSheet($('fName').value || it.name, {qty: $('fQty').value || it.qty, itemId: id}));
@@ -1179,7 +1325,7 @@ function openMenu(){
     <div class="menu-list">
       <button class="menu-item" data-m="edit-list"><span class="e">${esc(list.icon)}</span><span class="t">Rediger "${esc(list.name)}"<small>Navn, ikon eller slet</small></span></button>
       <button class="menu-item" data-m="reorder-lists"><span class="e">↕️</span><span class="t">Rækkefølge på lister</span></button>
-      <button class="menu-item" data-m="cat-order"><span class="e">🏬</span><span class="t">Butikkens rækkefølge<small>Sorter kategorier som du går rundt i butikken</small></span></button>
+      <button class="menu-item" data-m="cat-order"><span class="e">🏬</span><span class="t">Kategorier & butikkens rækkefølge<small>Opret, omdøb, slet og sorter kategorier</small></span></button>
     </div>
     <div class="section-label">Udseende</div>
     <div class="seg" id="themeSeg">
@@ -1203,7 +1349,7 @@ function openMenu(){
       if(m === 'share') shareList();
       if(m === 'edit-list') openListSheet(list.id);
       if(m === 'reorder-lists') openReorderLists();
-      if(m === 'cat-order') openCatOrder();
+      if(m === 'cat-order') openCategories();
       if(m === 'help') openHelp();
       if(m === 'logout') sb.auth.signOut().then(() => { localStorage.removeItem('indkob-cache'); location.reload(); });
     }));
@@ -1268,13 +1414,13 @@ function openCatalog(){
     if(!rows.length) return '<div class="menu-item"><span class="t muted">Ingen varer fundet. Varer du tilføjer bliver husket her automatisk.</span></div>';
     return rows.map(c => `<div class="menu-item" data-k="${esc(c.name_key)}">
         <button class="act${c.favorite ? ' on' : ''}" data-fav type="button" aria-label="Favorit">${c.favorite ? '★' : '☆'}</button>
-        <span class="t">${esc(c.name)}<small>${CAT_EMOJI[c.category] || ''} ${esc(c.category)} · købt ${c.use_count}×${bestSummary(c.name_key) ? ' · 🏷 ' + bestSummary(c.name_key) : c.last_price != null ? ' · ' + kr(Number(c.last_price)) : ''}</small></span>
+        <span class="t" data-ccat>${esc(c.name)}<small>${catEmoji(c.category)} ${esc(c.category)} ✎ · købt ${c.use_count}×${bestSummary(c.name_key) ? ' · 🏷 ' + bestSummary(c.name_key) : c.last_price != null ? ' · ' + kr(Number(c.last_price)) : ''}</small></span>
         <button class="act" data-cprice type="button" aria-label="Priser">🏷</button>
         <button class="act" data-cdel type="button" aria-label="Glem vare">🗑</button>
         <button class="btn small" data-cadd type="button">＋</button></div>`).join('');
   };
   openSheet('Faste varer', `
-    <p class="muted" style="margin-top:0;">⭐ Favoritter vises altid øverst som hurtige forslag. Tryk ＋ for at lægge på <b>${esc(list.name)}</b>.</p>
+    <p class="muted" style="margin-top:0;">⭐ Favoritter vises altid øverst som hurtige forslag. Tryk på navnet for at skifte kategori. Tryk ＋ for at lægge på <b>${esc(list.name)}</b>.</p>
     <input class="search" id="cSearch" type="search" placeholder="Søg…">
     <div class="menu-list" id="cList">${draw()}</div>
   `, body => {
@@ -1283,31 +1429,11 @@ function openCatalog(){
       const row = e.target.closest('[data-k]'); if(!row) return;
       const c = state.catalog[row.dataset.k]; if(!c) return;
       if(e.target.closest('[data-cprice]')){ openPriceSheet(c.name, {qty: c.last_qty}); return; }
+      if(e.target.closest('[data-ccat]')){ openCatalogCategory(c.name_key); return; }
       if(e.target.closest('[data-fav]')){ c.favorite = !c.favorite; enqueue({kind:'upsert', table:'shopping_catalog', row: {...c}}); saveCache(); $('cList').innerHTML = draw(); render(); }
       else if(e.target.closest('[data-cdel]')){ delete state.catalog[c.name_key]; enqueue({kind:'delete', table:'shopping_catalog', id: c.name_key}); saveCache(); $('cList').innerHTML = draw(); render(); }
       else if(e.target.closest('[data-cadd]')){ addItem({name: c.name, qty: c.last_qty || '', category: c.category}); showToast(`${c.name} tilføjet til ${list.name}`); }
     });
-  });
-}
-
-function openCatOrder(){
-  let order = categoryOrder();
-  const draw = () => order.map((n, i) => `<div class="menu-item"><span class="e">${CAT_EMOJI[n]}</span><span class="t">${esc(n)}</span>
-      <button class="act" data-up="${i}" type="button" ${i === 0 ? 'disabled style="opacity:.3"' : ''} aria-label="Flyt op">↑</button>
-      <button class="act" data-down="${i}" type="button" ${i === order.length - 1 ? 'disabled style="opacity:.3"' : ''} aria-label="Flyt ned">↓</button></div>`).join('');
-  openSheet('Butikkens rækkefølge', `
-    <p class="muted" style="margin-top:0;">Listen sorteres efter denne rækkefølge, så du kan gå én runde i butikken. Gemmes på denne telefon.</p>
-    <div class="menu-list" id="coList">${draw()}</div>
-    <div class="btns"><button class="btn secondary" id="coReset" type="button">Nulstil</button></div>
-  `, body => {
-    $('coList').addEventListener('click', e => {
-      const up = e.target.closest('[data-up]'), down = e.target.closest('[data-down]');
-      const i = up ? +up.dataset.up : down ? +down.dataset.down : -1; if(i < 0) return;
-      const j = up ? i - 1 : i + 1; if(j < 0 || j >= order.length) return;
-      [order[i], order[j]] = [order[j], order[i]];
-      ls.set('indkob-cat-order', order); $('coList').innerHTML = draw(); render();
-    });
-    $('coReset').addEventListener('click', () => { localStorage.removeItem('indkob-cat-order'); order = categoryOrder(); $('coList').innerHTML = draw(); render(); });
   });
 }
 
@@ -1337,6 +1463,7 @@ function openHelp(){
       <div class="menu-item"><span class="e">👆</span><span class="t">Tryk på en vare<small>Lægger den i kurven. Tryk igen for at fortryde</small></span></div>
       <div class="menu-item"><span class="e">👈</span><span class="t">Swipe til venstre<small>Sletter varen (kan fortrydes)</small></span></div>
       <div class="menu-item"><span class="e">⋯</span><span class="t">Prikkerne til højre<small>Rediger antal, pris, note, kategori eller flyt til anden liste</small></span></div>
+      <div class="menu-item"><span class="e">🏬</span><span class="t">Kategorier<small>Menu → Kategorier: lav egne, omdøb og sorter efter butikken. Forkert kategori? ⋯ på varen → vælg ny, så huskes den</small></span></div>
       <div class="menu-item"><span class="e">🏷</span><span class="t">Billigste pris<small>Under ⋯ på en vare: notér pris + mængde, så beregnes kilo-/literprisen og den billigste huskes</small></span></div>
       <div class="menu-item"><span class="e">🛒</span><span class="t">Handl-knappen<small>Store knapper, fremdrift og skærmen holdes tændt mens du handler</small></span></div>
       <div class="menu-item"><span class="e">📱</span><span class="t">Føj til hjemmeskærm<small>Safari: Del → "Føj til hjemmeskærm". Så åbner den som en app</small></span></div>
@@ -1350,7 +1477,7 @@ async function shareList(){
   open.sort((a,b) => order.indexOf(a.category) - order.indexOf(b.category));
   let text = `${list.icon} ${list.name}\n`, lastCat = null;
   for(const i of open){
-    if(i.category !== lastCat){ text += `\n${CAT_EMOJI[i.category] || ''} ${i.category}\n`; lastCat = i.category; }
+    if(i.category !== lastCat){ text += `\n${catEmoji(i.category)} ${i.category}\n`; lastCat = i.category; }
     text += `☐ ${i.qty ? i.qty + ' ' : ''}${i.name}${i.note ? ' (' + i.note + ')' : ''}\n`;
   }
   if(!open.length) text += '\n(Listen er tom)\n';

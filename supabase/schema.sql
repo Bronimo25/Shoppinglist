@@ -95,3 +95,28 @@ create index shopping_prices_key_idx on public.shopping_prices(name_key);
 alter table public.shopping_prices enable row level security;
 create policy "allowed users all shopping_prices" on public.shopping_prices for all to authenticated using (public.is_allowed_user()) with check (public.is_allowed_user());
 alter publication supabase_realtime add table public.shopping_prices;
+
+-- Kategorier (migration "indkob_categories"): fælles for familien, rækkefølge = butikkens rækkefølge.
+-- builtin_key peger på det oprindelige navn, så de automatiske nøgleord virker selvom kategorien omdøbes.
+create table public.shopping_categories (
+  id uuid primary key default gen_random_uuid(),
+  name text not null unique,
+  emoji text not null default '📦',
+  position int not null default 0,
+  builtin_key text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create trigger shopping_categories_updated before update on public.shopping_categories for each row execute function public.set_updated_at();
+alter table public.shopping_categories enable row level security;
+create policy "allowed users all shopping_categories" on public.shopping_categories for all to authenticated using (public.is_allowed_user()) with check (public.is_allowed_user());
+alter table public.shopping_categories replica identity full;
+alter publication supabase_realtime add table public.shopping_categories;
+
+create or replace function public.shopping_move_category(old_name text, new_name text)
+returns void language sql security invoker set search_path = public as $$
+  update shopping_items set category = new_name where category = old_name;
+  update shopping_catalog set category = new_name where category = old_name;
+$$;
+revoke execute on function public.shopping_move_category(text,text) from anon, public;
+grant execute on function public.shopping_move_category(text,text) to authenticated;
