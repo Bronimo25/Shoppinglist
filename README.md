@@ -1,0 +1,21 @@
+# Indkøb
+
+Familiens fælles indkøbsliste — [indkøb.bronimo.dk](https://xn--indkb-yua.bronimo.dk).
+
+Samme opsætning som budgetoverblik: én `index.html` (ingen build), hostet på GitHub Pages, data i Supabase
+(projektet `budgetoverblik`, tabellerne `shopping_*`), login med samme konto. Kun e-mails i `allowed_users` har adgang (RLS).
+
+## Funktioner
+- Flere lister (Indkøb, Byggemarked, Fest …) med antal på hver
+- Hurtig tilføjelse: `2 l mælk`, `mælk 2l`, `brød, æg og smør`, `!kaffe` (vigtig)
+- Automatisk kategori + sortering efter butikkens rækkefølge (kan tilpasses)
+- Forslag mens man skriver, "Ofte købt" og ⭐ faste varer
+- Tryk = i kurven, swipe til venstre = slet, fortryd på alt
+- Live-synkronisering mellem telefoner (Supabase Realtime) + besked når en anden tilføjer noget
+- Virker offline i butikken: ændringer lægges i kø og sendes når der er dækning
+- Handletilstand: store knapper, fremdrift, ca. pris og skærmen holdes tændt
+- Skabeloner/retter (fx Taco-fredag) der lægger alle ingredienser på listen
+- Del listen som tekst, lys/mørk tilstand, kan installeres på hjemmeskærmen (PWA)
+
+## Database
+Se `supabase/schema.sql`.

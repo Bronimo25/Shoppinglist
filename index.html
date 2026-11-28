@@ -1,0 +1,1291 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Indkøb</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#F7F5F0" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#262624" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="icons/favicon-32.png" sizes="32x32">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Indkøb">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<style>
+  :root{
+    --bg:#F7F5F0; --bg-alt:#FFFFFF; --ink:#30302E; --muted:#87837A;
+    --accent:#D97757; --accent-hover:#C7663F; --accent-soft:#F3E3DA;
+    --positive:#6A8759; --positive-soft:#E3EBDD; --line:#E8E4DA; --urgent:#C2412D;
+    --shadow:0 1px 2px rgba(48,48,46,.06), 0 4px 14px rgba(48,48,46,.06);
+    --sheet-shadow:0 -8px 30px rgba(48,48,46,.18);
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      --bg:#262624; --bg-alt:#30302E; --ink:#F5F4ED; --muted:#A19C8F;
+      --accent:#E08A6B; --accent-hover:#E8A186; --accent-soft:#4A362E;
+      --positive:#8FAF7C; --positive-soft:#34402E; --line:#42413D; --urgent:#F0846E;
+      --shadow:0 1px 2px rgba(0,0,0,.35), 0 6px 18px rgba(0,0,0,.28);
+      --sheet-shadow:0 -8px 30px rgba(0,0,0,.5);
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"]{
+    --bg:#262624; --bg-alt:#30302E; --ink:#F5F4ED; --muted:#A19C8F;
+    --accent:#E08A6B; --accent-hover:#E8A186; --accent-soft:#4A362E;
+    --positive:#8FAF7C; --positive-soft:#34402E; --line:#42413D; --urgent:#F0846E;
+    --shadow:0 1px 2px rgba(0,0,0,.35), 0 6px 18px rgba(0,0,0,.28);
+    --sheet-shadow:0 -8px 30px rgba(0,0,0,.5);
+    color-scheme: dark;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;background:var(--bg);color:var(--ink);font-family:'Inter',system-ui,sans-serif;font-size:16px;}
+  body{min-height:100dvh;overscroll-behavior-y:contain;}
+  button{font:inherit;color:inherit;cursor:pointer;}
+  input,select,textarea{font:inherit;color:var(--ink);}
+  .hidden{display:none !important;}
+
+  /* ---------- Topbar ---------- */
+  .top{position:sticky;top:0;z-index:20;background:color-mix(in srgb, var(--bg) 92%, transparent);backdrop-filter:saturate(1.4) blur(10px);-webkit-backdrop-filter:saturate(1.4) blur(10px);padding:calc(env(safe-area-inset-top) + .6rem) 0 0;border-bottom:1px solid var(--line);}
+  .top-row{display:flex;align-items:center;gap:.5rem;padding:0 1rem;}
+  .top h1{font-family:'Source Serif 4',Georgia,serif;font-weight:600;font-size:1.55rem;margin:0;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;letter-spacing:-.01em;}
+  .top h1 .count{font-family:'Inter',sans-serif;font-size:.85rem;font-weight:500;color:var(--muted);margin-left:.35rem;}
+  .icon-btn{width:42px;height:42px;border-radius:12px;border:1px solid var(--line);background:var(--bg-alt);display:grid;place-items:center;flex:none;font-size:1.15rem;line-height:1;}
+  .icon-btn:active{transform:scale(.96);}
+  .icon-btn svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
+  .pill-btn{height:42px;padding:0 .9rem;border-radius:12px;border:1px solid var(--line);background:var(--bg-alt);font-weight:600;font-size:.9rem;display:flex;align-items:center;gap:.35rem;flex:none;}
+  .pill-btn.on{background:var(--accent);border-color:var(--accent);color:#fff;}
+  .chips{display:flex;gap:.45rem;overflow-x:auto;padding:.7rem 1rem .7rem;scrollbar-width:none;}
+  .chips::-webkit-scrollbar{display:none;}
+  .chip{flex:none;border:1px solid var(--line);background:var(--bg-alt);border-radius:999px;padding:.42rem .8rem;font-size:.88rem;font-weight:500;display:flex;align-items:center;gap:.35rem;white-space:nowrap;}
+  .chip.active{background:var(--ink);color:var(--bg);border-color:var(--ink);}
+  .chip .badge{font-size:.72rem;background:var(--accent-soft);color:var(--accent-hover);border-radius:999px;padding:.05rem .42rem;font-weight:600;}
+  .chip.active .badge{background:color-mix(in srgb, var(--bg) 22%, transparent);color:var(--bg);}
+  .chip.add{color:var(--muted);border-style:dashed;}
+  .sync-dot{width:8px;height:8px;border-radius:50%;background:var(--positive);flex:none;transition:background .3s;}
+  .sync-dot.pending{background:#D9A557;}
+  .sync-dot.offline{background:var(--muted);}
+
+  /* ---------- Progress (handletilstand) ---------- */
+  .progress{padding:0 1rem .7rem;display:none;}
+  body.shopping .progress{display:block;}
+  .progress-bar{height:8px;border-radius:99px;background:var(--line);overflow:hidden;}
+  .progress-bar span{display:block;height:100%;background:var(--positive);border-radius:99px;transition:width .35s ease;}
+  .progress-meta{display:flex;justify-content:space-between;font-size:.8rem;color:var(--muted);margin-top:.35rem;font-variant-numeric:tabular-nums;}
+
+  /* ---------- Liste ---------- */
+  main{padding:.5rem 1rem calc(150px + env(safe-area-inset-bottom));max-width:720px;margin:0 auto;}
+  .cat{margin-top:1rem;}
+  .cat-head{display:flex;align-items:center;gap:.45rem;font-size:.76rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:0 .2rem .45rem;}
+  .cat-head .n{margin-left:auto;font-weight:500;letter-spacing:0;}
+  .card{background:var(--bg-alt);border:1px solid var(--line);border-radius:16px;overflow:hidden;box-shadow:var(--shadow);}
+  .item{position:relative;display:flex;align-items:center;gap:.75rem;padding:.72rem .6rem .72rem .85rem;min-height:56px;border-top:1px solid var(--line);background:var(--bg-alt);touch-action:pan-y;user-select:none;-webkit-user-select:none;transition:background .15s;}
+  .item:first-child{border-top:none;}
+  .item:active{background:color-mix(in srgb, var(--line) 45%, var(--bg-alt));}
+  .check{width:26px;height:26px;border-radius:50%;border:2px solid color-mix(in srgb, var(--muted) 70%, transparent);flex:none;display:grid;place-items:center;transition:all .18s ease;}
+  .check svg{width:15px;height:15px;stroke:#fff;stroke-width:3;fill:none;stroke-linecap:round;stroke-linejoin:round;opacity:0;transform:scale(.5);transition:all .18s ease;}
+  .item.done .check, .item.checking .check{background:var(--positive);border-color:var(--positive);}
+  .item.done .check svg, .item.checking .check svg{opacity:1;transform:scale(1);}
+  .item.checking .name{text-decoration:line-through;color:var(--muted);}
+  .item-body{flex:1;min-width:0;}
+  .name{font-size:1rem;font-weight:500;line-height:1.3;word-break:break-word;}
+  .item.done .name{text-decoration:line-through;color:var(--muted);font-weight:400;}
+  .sub{font-size:.8rem;color:var(--muted);margin-top:.12rem;line-height:1.3;word-break:break-word;}
+  .qty{flex:none;font-size:.82rem;font-weight:600;background:var(--accent-soft);color:var(--accent-hover);border-radius:8px;padding:.2rem .5rem;font-variant-numeric:tabular-nums;max-width:7.5rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .item.done .qty{background:var(--line);color:var(--muted);}
+  .urgent-tag{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--urgent);margin-right:.4rem;vertical-align:middle;position:relative;top:-1px;}
+  .edit-btn{flex:none;width:36px;height:36px;border:none;background:none;border-radius:10px;display:grid;place-items:center;color:var(--muted);}
+  .edit-btn svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
+  .card{position:relative;}
+  .item{z-index:1;}
+  .swipe-label{position:absolute;left:0;right:0;z-index:0;display:flex;align-items:center;justify-content:flex-end;padding-right:1.2rem;background:var(--urgent);color:#fff;font-weight:600;font-size:.9rem;}
+  body.shopping .item{min-height:66px;}
+  body.shopping .name{font-size:1.15rem;}
+  body.shopping .check{width:30px;height:30px;}
+
+  .basket{margin-top:1.6rem;}
+  .basket-head{display:flex;align-items:center;gap:.5rem;margin:0 .2rem .5rem;}
+  .basket-head button.toggle{border:none;background:none;padding:.3rem 0;font-weight:600;color:var(--muted);font-size:.9rem;display:flex;align-items:center;gap:.35rem;}
+  .basket-head .spacer{flex:1;}
+  .link-btn{border:none;background:none;color:var(--accent);font-weight:600;font-size:.88rem;padding:.4rem .2rem;}
+  .link-btn.danger{color:var(--urgent);}
+
+  .empty{text-align:center;padding:3.2rem 1.5rem 1rem;color:var(--muted);}
+  .empty .big{font-size:3rem;margin-bottom:.5rem;}
+  .empty h2{font-family:'Source Serif 4',Georgia,serif;color:var(--ink);font-size:1.35rem;margin:.2rem 0 .4rem;}
+  .empty p{margin:.2rem 0 1rem;line-height:1.45;font-size:.93rem;}
+  .quick-title{font-size:.76rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:1.4rem .2rem .55rem;}
+  .quick{display:flex;flex-wrap:wrap;gap:.45rem;}
+  .quick .chip{font-size:.86rem;}
+  .quick .chip .plus{color:var(--accent);font-weight:700;}
+
+  /* ---------- Tilføj-bar ---------- */
+  .addbar{position:fixed;left:0;right:0;bottom:0;z-index:30;padding:.6rem .75rem calc(.6rem + env(safe-area-inset-bottom));background:color-mix(in srgb, var(--bg) 94%, transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-top:1px solid var(--line);transition:transform .2s;}
+  .addbar-inner{max-width:720px;margin:0 auto;}
+  .add-row{display:flex;gap:.5rem;align-items:center;}
+  .add-input{flex:1;min-width:0;height:50px;border-radius:14px;border:1.5px solid var(--line);background:var(--bg-alt);padding:0 1rem;font-size:16px;outline:none;transition:border-color .15s;}
+  .add-input:focus{border-color:var(--accent);}
+  .add-btn{width:50px;height:50px;border-radius:14px;border:none;background:var(--accent);color:#fff;display:grid;place-items:center;flex:none;}
+  .add-btn:active{background:var(--accent-hover);transform:scale(.96);}
+  .add-btn svg{width:22px;height:22px;stroke:#fff;stroke-width:2.6;fill:none;stroke-linecap:round;}
+  .suggest{display:flex;gap:.4rem;overflow-x:auto;padding:0 0 .55rem;scrollbar-width:none;}
+  .suggest::-webkit-scrollbar{display:none;}
+  .suggest:empty{display:none;}
+  .sugg{flex:none;border:1px solid var(--line);background:var(--bg-alt);border-radius:999px;padding:.45rem .8rem;font-size:.88rem;white-space:nowrap;display:flex;gap:.35rem;align-items:center;}
+  .sugg .cat-emoji{font-size:.9rem;}
+  .sugg.new{border-color:var(--accent);color:var(--accent-hover);font-weight:600;}
+  .hint{font-size:.74rem;color:var(--muted);padding:.4rem .3rem 0;text-align:center;}
+
+  /* ---------- Sheet ---------- */
+  .scrim{position:fixed;inset:0;background:rgba(20,20,18,.42);z-index:50;opacity:0;pointer-events:none;transition:opacity .2s;}
+  .scrim.show{opacity:1;pointer-events:auto;}
+  .sheet{position:fixed;left:0;right:0;bottom:0;z-index:60;background:var(--bg);border-radius:22px 22px 0 0;box-shadow:var(--sheet-shadow);max-height:88dvh;display:flex;flex-direction:column;transform:translateY(105%);transition:transform .26s cubic-bezier(.2,.8,.2,1);max-width:720px;margin:0 auto;}
+  .sheet.show{transform:none;}
+  .sheet-grip{width:40px;height:5px;border-radius:9px;background:var(--line);margin:.55rem auto .2rem;flex:none;}
+  .sheet-head{display:flex;align-items:center;gap:.5rem;padding:.3rem 1.1rem .6rem;flex:none;}
+  .sheet-head h3{font-family:'Source Serif 4',Georgia,serif;font-size:1.3rem;margin:0;flex:1;}
+  .sheet-body{overflow-y:auto;padding:0 1.1rem calc(1.2rem + env(safe-area-inset-bottom));-webkit-overflow-scrolling:touch;}
+  .field{margin-bottom:.9rem;}
+  .field label{display:block;font-size:.78rem;font-weight:600;color:var(--muted);margin:0 0 .3rem .15rem;}
+  .field input,.field select,.field textarea{width:100%;height:46px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg-alt);padding:0 .85rem;font-size:16px;outline:none;}
+  .field textarea{height:76px;padding:.6rem .85rem;resize:none;}
+  .field input:focus,.field select:focus,.field textarea:focus{border-color:var(--accent);}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:.7rem;}
+  .stepper{display:flex;gap:.4rem;}
+  .stepper input{text-align:center;}
+  .stepper button{width:46px;height:46px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg-alt);flex:none;font-size:1.2rem;font-weight:600;}
+  .toggle-row{display:flex;align-items:center;justify-content:space-between;padding:.75rem .9rem;border:1.5px solid var(--line);border-radius:12px;background:var(--bg-alt);margin-bottom:.9rem;font-weight:500;}
+  .switch{position:relative;width:48px;height:28px;flex:none;}
+  .switch input{opacity:0;width:0;height:0;position:absolute;}
+  .switch span{position:absolute;inset:0;background:var(--line);border-radius:99px;transition:.2s;}
+  .switch span::after{content:'';position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:.2s;}
+  .switch input:checked + span{background:var(--accent);}
+  .switch input:checked + span::after{transform:translateX(20px);}
+  .btns{display:flex;gap:.6rem;margin-top:.4rem;}
+  .btn{flex:1;height:50px;border-radius:14px;border:none;background:var(--accent);color:#fff;font-weight:600;font-size:1rem;}
+  .btn:active{background:var(--accent-hover);}
+  .btn.secondary{background:var(--bg-alt);color:var(--ink);border:1.5px solid var(--line);}
+  .btn.danger{background:transparent;color:var(--urgent);border:1.5px solid color-mix(in srgb, var(--urgent) 40%, transparent);}
+  .btn.small{height:40px;font-size:.9rem;flex:none;padding:0 1rem;}
+  .cat-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:.4rem;}
+  .cat-opt{border:1.5px solid var(--line);background:var(--bg-alt);border-radius:12px;padding:.5rem .3rem;font-size:.74rem;display:flex;flex-direction:column;align-items:center;gap:.15rem;line-height:1.15;text-align:center;}
+  .cat-opt .e{font-size:1.25rem;}
+  .cat-opt.sel{border-color:var(--accent);background:var(--accent-soft);font-weight:600;}
+
+  .menu-list{background:var(--bg-alt);border:1px solid var(--line);border-radius:16px;overflow:hidden;margin-bottom:1rem;}
+  .menu-item{display:flex;align-items:center;gap:.8rem;width:100%;border:none;background:none;padding:.9rem 1rem;border-top:1px solid var(--line);text-align:left;font-size:1rem;min-height:54px;}
+  .menu-item:first-child{border-top:none;}
+  .menu-item .e{font-size:1.2rem;width:1.6rem;text-align:center;flex:none;}
+  .menu-item .t{flex:1;min-width:0;}
+  .menu-item .t small{display:block;color:var(--muted);font-size:.8rem;margin-top:.1rem;}
+  .menu-item .r{color:var(--muted);font-size:.85rem;flex:none;}
+  .menu-item .act{border:none;background:none;width:38px;height:38px;border-radius:10px;color:var(--muted);flex:none;font-size:1.05rem;display:grid;place-items:center;}
+  .menu-item .act.on{color:#D9A557;}
+  .section-label{font-size:.76rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:1rem .2rem .5rem;}
+  .seg{display:flex;background:var(--bg-alt);border:1px solid var(--line);border-radius:12px;padding:3px;margin-bottom:1rem;}
+  .seg button{flex:1;border:none;background:none;height:38px;border-radius:9px;font-weight:500;font-size:.9rem;}
+  .seg button.on{background:var(--ink);color:var(--bg);}
+  .search{width:100%;height:44px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg-alt);padding:0 .9rem;font-size:16px;outline:none;margin-bottom:.8rem;}
+  .icon-pick{display:flex;flex-wrap:wrap;gap:.35rem;}
+  .icon-pick button{width:44px;height:44px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg-alt);font-size:1.3rem;}
+  .icon-pick button.sel{border-color:var(--accent);background:var(--accent-soft);}
+  .muted{color:var(--muted);font-size:.86rem;line-height:1.45;}
+
+  /* ---------- Toast ---------- */
+  .toast{position:fixed;left:50%;bottom:calc(98px + env(safe-area-inset-bottom));transform:translate(-50%,20px);z-index:80;background:var(--ink);color:var(--bg);border-radius:14px;padding:.7rem .7rem .7rem 1rem;display:flex;align-items:center;gap:.8rem;font-size:.92rem;box-shadow:0 8px 24px rgba(0,0,0,.25);opacity:0;pointer-events:none;transition:all .22s ease;max-width:calc(100vw - 2rem);width:max-content;}
+  .toast.show{opacity:1;transform:translate(-50%,0);pointer-events:auto;}
+  .toast button{border:none;background:none;color:var(--accent);font-weight:700;padding:.3rem .5rem;white-space:nowrap;}
+  :root[data-theme="dark"] .toast button{color:var(--accent-hover);}
+
+  /* ---------- Login ---------- */
+  .auth{position:fixed;inset:0;z-index:100;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:1.5rem;}
+  .auth-card{width:100%;max-width:380px;}
+  .auth-logo{width:64px;height:64px;border-radius:16px;display:block;margin:0 auto 1rem;}
+  .auth h2{font-family:'Source Serif 4',Georgia,serif;text-align:center;font-size:1.7rem;margin:0 0 .3rem;}
+  .auth p.lead{text-align:center;color:var(--muted);margin:0 0 1.6rem;font-size:.93rem;}
+  .auth .err{color:var(--urgent);font-size:.86rem;min-height:1.3em;margin:.2rem 0 .7rem;text-align:center;}
+
+  @media (min-width:760px){
+    .top-row,.chips,.progress{max-width:720px;margin-left:auto;margin-right:auto;}
+    .chips{padding-left:1rem;}
+  }
+  @media (prefers-reduced-motion: reduce){ *{transition:none !important;} }
+</style>
+</head>
+<body>
+
+<!-- ---------- Login ---------- -->
+<div class="auth" id="auth">
+  <div class="auth-card">
+    <img class="auth-logo" src="icons/icon-192.png" alt="">
+    <h2>Indkøb</h2>
+    <p class="lead">Familiens fælles indkøbsliste. Log ind med samme konto som Budgetoverblik.</p>
+    <div class="field"><label for="authEmail">E-mail</label><input type="email" id="authEmail" autocomplete="username" inputmode="email"></div>
+    <div class="field"><label for="authPassword">Adgangskode</label><input type="password" id="authPassword" autocomplete="current-password"></div>
+    <div class="err" id="authError"></div>
+    <div class="btns">
+      <button class="btn secondary" id="authSignupBtn" type="button">Opret konto</button>
+      <button class="btn" id="authLoginBtn" type="button">Log ind</button>
+    </div>
+  </div>
+</div>
+
+<!-- ---------- App ---------- -->
+<div id="app" class="hidden">
+  <div class="top">
+    <div class="top-row">
+      <h1 id="listTitle">Indkøb</h1>
+      <span class="sync-dot" id="syncDot" title="Synkroniseret"></span>
+      <button class="pill-btn" id="shopBtn" type="button" aria-pressed="false">🛒 Handl</button>
+      <button class="icon-btn" id="menuBtn" type="button" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+    </div>
+    <div class="chips" id="listChips"></div>
+    <div class="progress" id="progress">
+      <div class="progress-bar"><span id="progressFill" style="width:0"></span></div>
+      <div class="progress-meta"><span id="progressText"></span><span id="progressPrice"></span></div>
+    </div>
+  </div>
+
+  <main id="main"></main>
+
+  <div class="addbar" id="addbar">
+    <div class="addbar-inner">
+      <div class="suggest" id="suggest"></div>
+      <form class="add-row" id="addForm" autocomplete="off">
+        <input class="add-input" id="addInput" type="text" placeholder="Tilføj vare… fx 2 l mælk" enterkeyhint="done" autocapitalize="sentences" aria-label="Tilføj vare">
+        <button class="add-btn" type="submit" aria-label="Tilføj"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+      </form>
+    </div>
+  </div>
+</div>
+
+<div class="scrim" id="scrim"></div>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true">
+  <div class="sheet-grip"></div>
+  <div class="sheet-head"><h3 id="sheetTitle"></h3><button class="icon-btn" id="sheetClose" type="button" aria-label="Luk"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="sheet-body" id="sheetBody"></div>
+</div>
+<div class="toast" id="toast"><span id="toastText"></span><button id="toastAction" type="button"></button></div>
+
+<script>
+'use strict';
+/* =========================================================
+   Konstanter
+   ========================================================= */
+const SUPABASE_URL = 'https://vydqkefzithnugprzreo.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_ubP8EKZk5cqaVYPHC4970Q_oTpKVAor';
+
+const CATEGORIES = [
+  {name:'Frugt & grønt', e:'🥕'},
+  {name:'Brød & bageri', e:'🥖'},
+  {name:'Mejeri & æg', e:'🥛'},
+  {name:'Kød & fisk', e:'🥩'},
+  {name:'Pålæg', e:'🥓'},
+  {name:'Frost', e:'❄️'},
+  {name:'Kolonial', e:'🥫'},
+  {name:'Bagning & krydderier', e:'🧂'},
+  {name:'Snacks & slik', e:'🍫'},
+  {name:'Drikkevarer', e:'🥤'},
+  {name:'Husholdning', e:'🧻'},
+  {name:'Personlig pleje', e:'🧴'},
+  {name:'Baby & børn', e:'🍼'},
+  {name:'Dyr', e:'🐾'},
+  {name:'Byggemarked', e:'🔨'},
+  {name:'Apotek', e:'💊'},
+  {name:'Andet', e:'📦'},
+];
+const CAT_EMOJI = Object.fromEntries(CATEGORIES.map(c => [c.name, c.e]));
+
+// Nøgleord → kategori. Brugerens egne valg huskes i shopping_catalog og vinder altid over disse.
+const KEYWORDS = {
+  'Frugt & grønt':'æble æbler banan bananer pære pærer appelsin appelsiner citron citroner lime mandarin klementin vindrue druer jordbær hindbær blåbær brombær melon vandmelon kiwi mango ananas avocado tomat tomater cherrytomat agurk salat icebergsalat rucola spinat kål hvidkål rødkål spidskål grønkål blomkål broccoli gulerod gulerødder kartoffel kartofler løg rødløg forårsløg porre hvidløg ingefær chili peberfrugt squash aubergine champignon svampe majskolbe ærter bønner selleri rødbede pastinak persille purløg dild basilikum koriander krydderurter frugt grønt grøntsager sødkartoffel radise radiser asparges fennikel granatæble nektarin fersken blommer'.split(' '),
+  'Brød & bageri':'brød rugbrød franskbrød toastbrød boller bolle rundstykker rundstykke baguette tortilla tortillas wraps pitabrød pita knækbrød kiks kage wienerbrød croissant flûte burgerboller pølsebrød hotdogbrød surdejsbrød fuldkornsbrød'.split(' '),
+  'Mejeri & æg':'mælk letmælk sødmælk minimælk skummetmælk kærnemælk yoghurt skyr ymer a38 fløde piskefløde madlavningsfløde smør smørbar kærgården creme fraiche cremefraiche crème fraîche ost revet hytteost flødeost mozzarella parmesan feta æg havremælk sojamælk mandelmælk kakaomælk koldskål kvark smøreost'.split(' '),
+  'Kød & fisk':'kød hakket hakkekød oksekød svinekød kylling kyllingebryst kyllingelår kalkun bøf mørbrad flæsk bacon pølser pølse frikadeller medister kotelet koteletter steg skinke laks torsk rejer tun fisk fiskefrikadeller sild makrel lam lammekød fars kebab'.split(' '),
+  'Pålæg':'pålæg spegepølse rullepølse leverpostej postej hamburgerryg salami kalkunbryst hummus makrelsalat hønsesalat tunsalat'.split(' '),
+  'Frost':'frost frossen frosne is isvafler pizza pommes fritter fiskepinde'.split(' '),
+  'Kolonial':'pasta spaghetti makaroni lasagneplader nudler ris havregryn müsli mysli cornflakes morgenmadsprodukt dåse passata tomatpuré bouillon fond olie olivenolie rapsolie eddike ketchup sennep mayonnaise remoulade dressing marmelade syltetøj nutella honning peanutbutter jordnøddesmør hakkede_tomater flåede_tomater kikærter linser kokosmælk soja sojasauce pesto tacosauce salsa tacokrydderi majs oliven nødder mandler rosiner'.split(' '),
+  'Bagning & krydderier':'mel hvedemel sukker flormelis rørsukker gær bagepulver natron vaniljesukker kakao salt peber karry paprika kanel krydderi krydderier oregano timian spidskommen chokoladeknapper'.split(' '),
+  'Snacks & slik':'chips slik chokolade popcorn snacks lakrids vingummi kiks småkager saltstænger peanuts'.split(' '),
+  'Drikkevarer':'kaffe te juice saft sodavand cola vand danskvand mineralvand øl vin rødvin hvidvin smoothie energidrik kakaopulver'.split(' '),
+  'Husholdning':'toiletpapir køkkenrulle køkkenruller opvaskemiddel opvasketabs tabs vaskemiddel skyllemiddel affaldsposer poser sølvpapir bagepapir husholdningsfilm fryseposer karklud rengøring rengøringsmiddel stearinlys lys batterier elpærer viskestykke håndsæbe'.split(' '),
+  'Personlig pleje':'tandpasta tandbørste shampoo balsam sæbe deodorant deo bodylotion creme solcreme barberblade bind tamponer vatpinde vat plaster hårelastikker'.split(' '),
+  'Baby & børn':'bleer vådservietter babymad grød modermælkserstatning sutteflaske'.split(' '),
+  'Dyr':'kattemad hundemad kattegrus foder godbidder'.split(' '),
+  'Byggemarked':'skruer søm maling pensel silikone lim tape boremaskine bor rawplugs spartel slibepapir'.split(' '),
+  'Apotek':'panodil ipren pamol hostesaft næsespray vitaminer'.split(' '),
+};
+const KEYWORD_LIST = Object.entries(KEYWORDS)
+  .flatMap(([cat, words]) => words.filter(Boolean).map(w => [w.replace(/_/g,' '), cat]))
+  .sort((a,b) => b[0].length - a[0].length);
+
+const UNITS = 'stk|x|kg|g|gr|l|dl|cl|ml|pk|pakke|pakker|bakke|bakker|ds|dåse|dåser|fl|flaske|flasker|pose|poser|bundt|glas|rl|rulle|ruller|brev|net|bdt|ps|kasse|kasser|sæt|tube|tuber|boks|bøtte|bøtter';
+const LIST_ICONS = ['🛒','🏠','🔨','🎉','🎄','🌮','🍕','🥗','🧺','🌱','🐾','💊','🎁','🏕️','⛵','👶'];
+
+/* =========================================================
+   Hjælpere
+   ========================================================= */
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const keyOf = name => name.trim().toLowerCase().replace(/\s+/g,' ');
+const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => { const r = Math.random()*16|0; return (c==='x'?r:(r&3|8)).toString(16); }));
+const nowIso = () => new Date().toISOString();
+const kr = n => n.toLocaleString('da-DK', {minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2}) + ' kr';
+const ls = {
+  get(k, d){ try{ const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); }catch{ return d; } },
+  set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch{} },
+};
+function capitalize(s){ s = s.trim(); return s ? s[0].toLocaleUpperCase('da-DK') + s.slice(1) : s; }
+
+function guessCategory(name){
+  const k = keyOf(name);
+  const known = state.catalog[k];
+  if(known && known.category) return known.category;
+  for(const [w, cat] of KEYWORD_LIST){
+    if(k === w || k.startsWith(w + ' ') || k.endsWith(' ' + w) || k.includes(' ' + w + ' ')) return cat;
+  }
+  // Sammensatte ord: på dansk bestemmer sidste led betydningen ("æblejuice" → drikkevarer), så endelser tjekkes først
+  for(const [w, cat] of KEYWORD_LIST){ if(w.length >= 3 && k.endsWith(w)) return cat; }
+  for(const [w, cat] of KEYWORD_LIST){ if(w.length >= 4 && k.startsWith(w)) return cat; }
+  return 'Andet';
+}
+
+// "2 l mælk", "mælk 2l", "3x bananer", "bananer x3", "500 g hakket oksekød", "!mælk" (vigtig)
+function parseEntry(raw){
+  let text = raw.trim(), urgent = false;
+  if(text.startsWith('!')){ urgent = true; text = text.slice(1).trim(); }
+  if(text.endsWith('!')){ urgent = true; text = text.slice(0,-1).trim(); }
+  let qty = '', name = text, m;
+  const num = '(\\d+(?:[.,]\\d+)?|½|en|et|to|tre|fire|fem|seks)';
+  const lead = new RegExp('^' + num + '\\s*(' + UNITS + ')?\\.?\\s+(.+)$', 'i');
+  const trail = new RegExp('^(.+?)\\s+(?:x\\s*)?' + num + '\\s*(' + UNITS + ')?\\.?$', 'i');
+  const words = {en:'1', et:'1', to:'2', tre:'3', fire:'4', fem:'5', seks:'6'};
+  if((m = text.match(lead))){
+    const n = words[m[1].toLowerCase()] || m[1]; const u = (m[2]||'').toLowerCase();
+    if(['en','et'].includes(m[1].toLowerCase()) && !u){ /* "en kage" → bare navnet */ name = m[3]; qty = ''; }
+    else { qty = (u && u !== 'x') ? n + ' ' + u : n; name = m[3]; }
+  } else if((m = text.match(trail)) && !/^\d/.test(m[1])){
+    const n = words[m[2].toLowerCase()] || m[2]; const u = (m[3]||'').toLowerCase();
+    if(!words[m[2].toLowerCase()] || u){ qty = (u && u !== 'x') ? n + ' ' + u : n; name = m[1]; }
+  }
+  return {name: capitalize(name), qty, urgent};
+}
+
+function bumpQty(qty, delta){
+  const m = String(qty||'').match(/^(\d+(?:[.,]\d+)?)(.*)$/);
+  if(!m){ return delta > 0 ? (qty ? '2 ' + qty : '2') : qty; }
+  const n = parseFloat(m[1].replace(',','.')) + delta;
+  if(n <= 0) return '';
+  const s = (Math.round(n*100)/100).toString().replace('.',',');
+  return s + m[2];
+}
+
+function categoryOrder(){
+  const saved = ls.get('indkob-cat-order', null);
+  const names = CATEGORIES.map(c => c.name);
+  if(!Array.isArray(saved)) return names;
+  return [...saved.filter(n => names.includes(n)), ...names.filter(n => !saved.includes(n))];
+}
+
+/* =========================================================
+   Tilstand + lokal cache (appen åbner med det samme, også offline)
+   ========================================================= */
+const state = {
+  lists: [], items: [], catalog: {}, templates: [],
+  currentListId: ls.get('indkob-current-list', null),
+  me: ls.get('indkob-me', ''),
+  basketOpen: ls.get('indkob-basket-open', false),
+  shopping: false,
+};
+function saveCache(){
+  ls.set('indkob-cache', {lists: state.lists, items: state.items, catalog: state.catalog, templates: state.templates});
+}
+function loadCache(){
+  const c = ls.get('indkob-cache', null);
+  if(c){ Object.assign(state, {lists: c.lists||[], items: c.items||[], catalog: c.catalog||{}, templates: c.templates||[]}); }
+}
+const currentList = () => state.lists.find(l => l.id === state.currentListId) || state.lists[0];
+const listItems = id => state.items.filter(i => i.list_id === id);
+
+/* =========================================================
+   Supabase + skrive-kø (optimistisk UI, tåler dårlig dækning i butikken)
+   ========================================================= */
+let sb = null;
+const PK = {shopping_lists:'id', shopping_items:'id', shopping_templates:'id', shopping_catalog:'name_key'};
+let queue = ls.get('indkob-queue', []);
+const touched = new Map(); // id → tidspunkt for seneste lokale ændring (så ekko fra realtime ikke "blinker" tilbage)
+let flushing = false;
+
+function enqueue(op){
+  const pk = PK[op.table];
+  const id = op.row ? op.row[pk] : op.id;
+  touched.set(id, Date.now());
+  // Slå gentagne upserts af samme række sammen
+  if(op.kind === 'upsert'){
+    const i = queue.findIndex(q => q.kind === 'upsert' && q.table === op.table && q.row[pk] === id);
+    if(i >= 0){ queue[i].row = {...queue[i].row, ...op.row}; ls.set('indkob-queue', queue); flush(); return; }
+  }
+  queue.push(op);
+  ls.set('indkob-queue', queue);
+  flush();
+}
+function isNetworkError(err){
+  const msg = String(err && (err.message || err) || '');
+  return !navigator.onLine || /fetch|network|load failed|timeout|aborted/i.test(msg) || err?.status === 0;
+}
+async function flush(){
+  if(flushing || !sb) return;
+  flushing = true; updateSyncDot();
+  try{
+    while(queue.length){
+      const op = queue[0];
+      let res;
+      try{
+        if(op.kind === 'upsert') res = await sb.from(op.table).upsert(op.row, {onConflict: PK[op.table]});
+        else if(op.kind === 'delete') res = await sb.from(op.table).delete().eq(PK[op.table], op.id);
+      }catch(e){ res = {error: e}; }
+      if(res && res.error){
+        if(isNetworkError(res.error)){ break; }
+        console.error('Supabase-fejl', res.error, op);
+        showToast('Kunne ikke gemme: ' + (res.error.message || 'ukendt fejl'));
+      }
+      queue.shift();
+      ls.set('indkob-queue', queue);
+    }
+  } finally {
+    flushing = false; updateSyncDot();
+  }
+}
+function updateSyncDot(){
+  const d = $('syncDot'); if(!d) return;
+  d.classList.toggle('offline', !navigator.onLine);
+  d.classList.toggle('pending', navigator.onLine && queue.length > 0);
+  d.title = !navigator.onLine ? 'Offline — ændringer gemmes når du er online igen' : queue.length ? 'Gemmer…' : 'Synkroniseret';
+}
+window.addEventListener('online', () => { updateSyncDot(); flush().then(refreshFromServer); });
+window.addEventListener('offline', updateSyncDot);
+setInterval(() => { if(queue.length) flush(); }, 8000);
+
+async function refreshFromServer(){
+  if(!sb) return;
+  await flush();
+  if(queue.length) return; // stadig offline — behold lokale data
+  const [l, i, c, t] = await Promise.all([
+    sb.from('shopping_lists').select('*').order('position'),
+    sb.from('shopping_items').select('*'),
+    sb.from('shopping_catalog').select('*'),
+    sb.from('shopping_templates').select('*').order('created_at'),
+  ]);
+  const err = l.error || i.error || c.error || t.error;
+  if(err){ if(!isNetworkError(err)) showToast('Kunne ikke hente data: ' + err.message); return; }
+  state.lists = l.data; state.items = i.data; state.templates = t.data;
+  state.catalog = Object.fromEntries(c.data.map(r => [r.name_key, r]));
+  if(!state.lists.length){ await createList('Indkøb', '🛒'); }
+  saveCache(); render();
+}
+
+function subscribeRealtime(){
+  const tables = ['shopping_lists','shopping_items','shopping_catalog','shopping_templates'];
+  let ch = sb.channel('indkob');
+  for(const table of tables){
+    ch = ch.on('postgres_changes', {event:'*', schema:'public', table}, payload => applyRemote(table, payload));
+  }
+  ch.subscribe(status => { if(status === 'SUBSCRIBED') updateSyncDot(); });
+}
+function applyRemote(table, payload){
+  const pk = PK[table];
+  const row = payload.new && Object.keys(payload.new).length ? payload.new : null;
+  const id = row ? row[pk] : payload.old && payload.old[pk];
+  if(!id) return;
+  const t = touched.get(id);
+  if(t && Date.now() - t < 4000) return; // vores egen ændring der kommer retur
+  if(table === 'shopping_catalog'){
+    if(payload.eventType === 'DELETE') delete state.catalog[id]; else state.catalog[id] = row;
+  } else {
+    const key = {shopping_lists:'lists', shopping_items:'items', shopping_templates:'templates'}[table];
+    const arr = state[key];
+    const idx = arr.findIndex(r => r.id === id);
+    if(payload.eventType === 'DELETE'){ if(idx >= 0) arr.splice(idx, 1); }
+    else if(idx >= 0) arr[idx] = row; else arr.push(row);
+    if(table === 'shopping_lists') arr.sort((a,b) => a.position - b.position);
+    if(table === 'shopping_items' && payload.eventType === 'INSERT' && row.added_by && row.added_by !== state.me){
+      const list = state.lists.find(l => l.id === row.list_id);
+      showToast(`${row.added_by} tilføjede ${row.name}${list ? ' til ' + list.name : ''}`);
+    }
+  }
+  saveCache(); render();
+}
+
+/* =========================================================
+   Handlinger
+   ========================================================= */
+let undoFn = null;
+
+async function createList(name, icon){
+  const row = {id: uuid(), name, icon: icon || '🛒', position: state.lists.length ? Math.max(...state.lists.map(l => l.position)) + 1 : 0};
+  state.lists.push(row);
+  enqueue({kind:'upsert', table:'shopping_lists', row});
+  selectList(row.id);
+  return row;
+}
+function selectList(id){
+  state.currentListId = id; ls.set('indkob-current-list', id);
+  saveCache(); render();
+  const chip = document.querySelector(`.chip[data-list="${id}"]`);
+  if(chip) chip.scrollIntoView({inline:'center', block:'nearest', behavior:'smooth'});
+}
+
+function rememberInCatalog(item){
+  const k = keyOf(item.name);
+  const prev = state.catalog[k];
+  const row = {
+    name_key: k, name: item.name, category: item.category,
+    last_qty: item.qty || (prev ? prev.last_qty : ''),
+    last_price: item.price ?? (prev ? prev.last_price : null),
+    use_count: (prev ? prev.use_count : 0) + 1,
+    favorite: prev ? prev.favorite : false,
+    last_used: nowIso(),
+  };
+  state.catalog[k] = row;
+  enqueue({kind:'upsert', table:'shopping_catalog', row});
+}
+
+function addItem({name, qty = '', urgent = false, category, note = '', price = null}, listId){
+  name = capitalize(name || '');
+  if(!name) return null;
+  const list_id = listId || currentList().id;
+  // Findes varen allerede (ikke afkrydset) på listen? Så opdater i stedet for at lave en dublet.
+  const existing = state.items.find(i => i.list_id === list_id && !i.checked && keyOf(i.name) === keyOf(name));
+  if(existing){
+    const patch = {};
+    if(qty) patch.qty = qty; else if(!existing.qty) patch.qty = '2'; else patch.qty = bumpQty(existing.qty, 1);
+    if(urgent) patch.urgent = true;
+    updateItem(existing.id, patch);
+    flashItem(existing.id);
+    showToast(`${existing.name} var allerede på listen — antal opdateret`);
+    return existing;
+  }
+  const cat = category || guessCategory(name);
+  const known = state.catalog[keyOf(name)];
+  const row = {
+    id: uuid(), list_id, name, qty, category: cat, note, urgent,
+    price: price ?? (known ? known.last_price : null),
+    checked: false, checked_at: null, added_by: state.me || null, created_at: nowIso(),
+  };
+  state.items.push(row);
+  enqueue({kind:'upsert', table:'shopping_items', row});
+  rememberInCatalog(row);
+  saveCache(); render(); flashItem(row.id);
+  return row;
+}
+
+function updateItem(id, patch){
+  const it = state.items.find(i => i.id === id); if(!it) return;
+  Object.assign(it, patch);
+  enqueue({kind:'upsert', table:'shopping_items', row: {...it}});
+  if(patch.category || patch.price !== undefined){
+    const k = keyOf(it.name); const c = state.catalog[k];
+    if(c){ if(patch.category) c.category = patch.category; if(patch.price !== undefined && patch.price !== null) c.last_price = patch.price; enqueue({kind:'upsert', table:'shopping_catalog', row: {...c}}); }
+  }
+  saveCache(); render();
+}
+
+function toggleItem(id){
+  const it = state.items.find(i => i.id === id); if(!it) return;
+  const checked = !it.checked;
+  if(checked && navigator.vibrate) navigator.vibrate(12);
+  updateItem(id, {checked, checked_at: checked ? nowIso() : null});
+  const prevChecked = !checked;
+  undoFn = () => updateItem(id, {checked: prevChecked, checked_at: prevChecked ? nowIso() : null});
+  if(checked){
+    const left = listItems(it.list_id).filter(i => !i.checked).length;
+    if(left === 0 && listItems(it.list_id).length > 1){ showToast('🎉 Alt er i kurven!', 'Ryd kurv', () => clearChecked(it.list_id)); return; }
+  }
+}
+
+function deleteItem(id, silent){
+  const idx = state.items.findIndex(i => i.id === id); if(idx < 0) return;
+  const [it] = state.items.splice(idx, 1);
+  enqueue({kind:'delete', table:'shopping_items', id});
+  saveCache(); render();
+  if(!silent) showToast(`${it.name} slettet`, 'Fortryd', () => restoreItems([it]));
+}
+function restoreItems(rows){
+  for(const r of rows){ state.items.push(r); enqueue({kind:'upsert', table:'shopping_items', row: {...r}}); }
+  saveCache(); render();
+}
+function clearChecked(listId){
+  const rows = state.items.filter(i => i.list_id === listId && i.checked);
+  if(!rows.length) return;
+  state.items = state.items.filter(i => !(i.list_id === listId && i.checked));
+  rows.forEach(r => enqueue({kind:'delete', table:'shopping_items', id: r.id}));
+  saveCache(); render();
+  showToast(`${rows.length} ${rows.length === 1 ? 'vare' : 'varer'} ryddet`, 'Fortryd', () => restoreItems(rows));
+}
+function uncheckAll(listId){
+  const rows = state.items.filter(i => i.list_id === listId && i.checked);
+  rows.forEach(r => { r.checked = false; r.checked_at = null; enqueue({kind:'upsert', table:'shopping_items', row: {...r}}); });
+  saveCache(); render();
+}
+
+function addTemplate(t, listId){
+  let added = 0;
+  for(const it of (t.items || [])){
+    const exists = state.items.find(i => i.list_id === listId && !i.checked && keyOf(i.name) === keyOf(it.name));
+    if(exists) continue;
+    const row = {id: uuid(), list_id: listId, name: it.name, qty: it.qty || '', category: it.category || guessCategory(it.name), note: '', urgent: false, price: state.catalog[keyOf(it.name)]?.last_price ?? null, checked: false, checked_at: null, added_by: state.me || null, created_at: nowIso()};
+    state.items.push(row); enqueue({kind:'upsert', table:'shopping_items', row}); rememberInCatalog(row); added++;
+  }
+  saveCache(); render();
+  showToast(added ? `${added} ${added === 1 ? 'vare' : 'varer'} fra "${t.name}" tilføjet` : `Alt fra "${t.name}" er allerede på listen`);
+}
+
+/* =========================================================
+   Render
+   ========================================================= */
+const ICON_CHECK = '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+const ICON_EDIT = '<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></svg>';
+
+function itemHTML(it){
+  const subs = [];
+  if(it.note) subs.push(esc(it.note));
+  if(it.price != null && it.price !== '') subs.push(kr(Number(it.price)));
+  if(it.added_by && state.me && it.added_by !== state.me && !it.checked) subs.push('tilføjet af ' + esc(it.added_by));
+  return `<div class="item${it.checked ? ' done' : ''}" data-id="${it.id}">
+    <span class="check">${ICON_CHECK}</span>
+    <div class="item-body">
+      <div class="name">${it.urgent && !it.checked ? '<span class="urgent-tag" title="Vigtig"></span>' : ''}${esc(it.name)}</div>
+      ${subs.length ? `<div class="sub">${subs.join(' · ')}</div>` : ''}
+    </div>
+    ${it.qty ? `<span class="qty">${esc(it.qty)}</span>` : ''}
+    <button class="edit-btn" data-edit="${it.id}" type="button" aria-label="Rediger ${esc(it.name)}">${ICON_EDIT}</button>
+  </div>`;
+}
+
+function render(){
+  if(!state.lists.length){ $('main').innerHTML = ''; return; }
+  const list = currentList();
+  if(state.currentListId !== list.id){ state.currentListId = list.id; ls.set('indkob-current-list', list.id); }
+  const all = listItems(list.id);
+  const open = all.filter(i => !i.checked);
+  const done = all.filter(i => i.checked).sort((a,b) => (b.checked_at||'').localeCompare(a.checked_at||''));
+
+  document.title = `${list.name} — Indkøb`;
+  $('listTitle').innerHTML = `${esc(list.icon)} ${esc(list.name)}${open.length ? `<span class="count">${open.length}</span>` : ''}`;
+
+  // Liste-chips
+  $('listChips').innerHTML = state.lists.map(l => {
+    const n = listItems(l.id).filter(i => !i.checked).length;
+    return `<button class="chip${l.id === list.id ? ' active' : ''}" data-list="${l.id}" type="button">${esc(l.icon)} ${esc(l.name)}${n ? `<span class="badge">${n}</span>` : ''}</button>`;
+  }).join('') + `<button class="chip add" data-action="new-list" type="button">＋ Ny liste</button>`;
+
+  // Fremdrift
+  const total = all.length, pct = total ? Math.round(done.length / total * 100) : 0;
+  $('progressFill').style.width = pct + '%';
+  $('progressText').textContent = total ? `${done.length} af ${total} i kurven` : 'Listen er tom';
+  const priced = all.filter(i => i.price != null && i.price !== '');
+  const sum = priced.reduce((s,i) => s + Number(i.price), 0);
+  $('progressPrice').textContent = priced.length ? `ca. ${kr(sum)}` : '';
+
+  let html = '';
+  if(!open.length){
+    html += done.length
+      ? `<div class="empty"><div class="big">🎉</div><h2>Alt er i kurven</h2><p>Godt klaret! Ryd kurven, når du er færdig.</p></div>`
+      : `<div class="empty"><div class="big">${esc(list.icon)}</div><h2>${esc(list.name)} er tom</h2><p>Skriv en vare nederst — fx <b>2 l mælk</b> eller <b>brød, æg, smør</b> for flere på én gang.</p></div>`;
+    html += quickAddHTML(list.id, 16);
+  } else {
+    const order = categoryOrder();
+    const groups = {};
+    for(const it of open){ (groups[it.category] ||= []).push(it); }
+    const cats = Object.keys(groups).sort((a,b) => {
+      const ia = order.indexOf(a), ib = order.indexOf(b);
+      return (ia < 0 ? 999 : ia) - (ib < 0 ? 999 : ib);
+    });
+    for(const cat of cats){
+      const rows = groups[cat].sort((a,b) => (b.urgent - a.urgent) || (a.created_at||'').localeCompare(b.created_at||''));
+      html += `<section class="cat"><div class="cat-head"><span>${CAT_EMOJI[cat] || '📦'}</span><span>${esc(cat)}</span><span class="n">${rows.length}</span></div>
+        <div class="card">${rows.map(itemHTML).join('')}</div></section>`;
+    }
+    if(!state.shopping && open.length < 8) html += quickAddHTML(list.id, 8);
+  }
+  if(done.length){
+    html += `<section class="basket"><div class="basket-head">
+      <button class="toggle" data-action="toggle-basket" type="button">${state.basketOpen ? '▾' : '▸'} I kurven (${done.length})</button>
+      <span class="spacer"></span>
+      <button class="link-btn" data-action="uncheck-all" type="button">Fjern flueben</button>
+      <button class="link-btn danger" data-action="clear-checked" type="button">Ryd kurv</button>
+    </div>${state.basketOpen ? `<div class="card">${done.map(itemHTML).join('')}</div>` : ''}</section>`;
+  }
+  $('main').innerHTML = html;
+  updateSyncDot();
+}
+
+function frequentFor(listId, n){
+  const onList = new Set(listItems(listId).filter(i => !i.checked).map(i => keyOf(i.name)));
+  return Object.values(state.catalog)
+    .filter(c => !onList.has(c.name_key))
+    .sort((a,b) => (b.favorite - a.favorite) || (b.use_count - a.use_count) || (b.last_used||'').localeCompare(a.last_used||''))
+    .slice(0, n);
+}
+function quickAddHTML(listId, n){
+  const freq = frequentFor(listId, n);
+  if(!freq.length) return '';
+  return `<div class="quick-title">${freq.some(f => f.favorite) ? 'Faste varer & ofte købt' : 'Ofte købt'}</div>
+    <div class="quick">${freq.map(c => `<button class="chip" data-quick="${esc(c.name_key)}" type="button"><span class="plus">＋</span>${c.favorite ? '⭐ ' : ''}${esc(c.name)}</button>`).join('')}</div>`;
+}
+
+function flashItem(id){
+  requestAnimationFrame(() => {
+    const el = document.querySelector(`.item[data-id="${id}"]`);
+    if(!el) return;
+    el.animate([{background:'var(--accent-soft)'},{background:'var(--bg-alt)'}], {duration:900, easing:'ease-out'});
+    const r = el.getBoundingClientRect();
+    if(r.bottom > window.innerHeight - 140 || r.top < 120) el.scrollIntoView({block:'center', behavior:'smooth'});
+  });
+}
+
+/* =========================================================
+   Tilføj-feltet med forslag
+   ========================================================= */
+const addInput = $('addInput');
+function renderSuggestions(){
+  const raw = addInput.value;
+  const box = $('suggest');
+  if(!raw.trim()){ box.innerHTML = ''; return; }
+  // Ved komma-liste foreslår vi kun for det sidste led
+  const parts = raw.split(',');
+  const last = parts[parts.length - 1];
+  const p = parseEntry(last);
+  const q = keyOf(p.name);
+  if(!q){ box.innerHTML = ''; return; }
+  const onList = new Set(listItems(currentList().id).filter(i => !i.checked).map(i => keyOf(i.name)));
+  const matches = Object.values(state.catalog)
+    .map(c => ({c, s: c.name_key === q ? 0 : c.name_key.startsWith(q) ? 1 : c.name_key.split(' ').some(w => w.startsWith(q)) ? 2 : c.name_key.includes(q) ? 3 : 9}))
+    .filter(x => x.s < 9 && x.c.name_key !== q)
+    .sort((a,b) => (a.s - b.s) || (b.c.favorite - a.c.favorite) || (b.c.use_count - a.c.use_count))
+    .slice(0, 8);
+  const cat = guessCategory(p.name);
+  let html = `<button class="sugg new" data-sugg-new type="button"><span class="cat-emoji">${CAT_EMOJI[cat] || '📦'}</span>${esc(p.name)}${p.qty ? ' · ' + esc(p.qty) : ''}</button>`;
+  html += matches.map(({c}) => `<button class="sugg" data-sugg="${esc(c.name_key)}" type="button"><span class="cat-emoji">${CAT_EMOJI[c.category] || '📦'}</span>${esc(c.name)}${onList.has(c.name_key) ? ' ✓' : ''}</button>`).join('');
+  box.innerHTML = html;
+}
+addInput.addEventListener('input', renderSuggestions);
+$('addForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const raw = addInput.value.trim();
+  if(!raw) { addInput.blur(); return; }
+  if(!state.lists.length){ showToast('Vent et øjeblik — listerne hentes…'); return; }
+  const parts = raw.split(/[,;\n]+/).map(s => s.trim()).filter(Boolean);
+  // "og" som skilletegn når der allerede er komma: "brød, æg og smør"
+  const expanded = parts.length > 1 ? parts.flatMap(p => p.split(/\s+og\s+/i)) : parts;
+  for(const part of expanded){ addItem(parseEntry(part)); }
+  if(expanded.length > 1) showToast(`${expanded.length} varer tilføjet`);
+  addInput.value = ''; renderSuggestions();
+  addInput.focus();
+});
+$('suggest').addEventListener('pointerdown', e => e.preventDefault()); // behold tastaturet åbent
+$('suggest').addEventListener('click', e => {
+  const b = e.target.closest('button'); if(!b) return;
+  const parts = addInput.value.split(',');
+  const last = parseEntry(parts.pop());
+  if(b.hasAttribute('data-sugg-new')){ addItem(last); }
+  else {
+    const c = state.catalog[b.dataset.sugg];
+    addItem({name: c.name, qty: last.qty || '', urgent: last.urgent, category: c.category});
+  }
+  addInput.value = parts.length ? parts.join(',') + ', ' : '';
+  renderSuggestions(); addInput.focus();
+});
+
+// Hold tilføj-baren over tastaturet på iOS
+if(window.visualViewport){
+  const vv = window.visualViewport;
+  const place = () => {
+    const off = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
+    $('addbar').style.transform = off > 40 ? `translateY(${-off}px)` : '';
+  };
+  vv.addEventListener('resize', place); vv.addEventListener('scroll', place);
+}
+
+/* =========================================================
+   Interaktion på listen: tryk = afkryds, swipe til venstre = slet
+   ========================================================= */
+let swipe = null;
+$('main').addEventListener('pointerdown', e => {
+  const row = e.target.closest('.item');
+  if(!row || e.target.closest('.edit-btn') || (e.pointerType === 'mouse' && e.button !== 0)) return;
+  swipe = {row, id: row.dataset.id, x: e.clientX, y: e.clientY, dx: 0, active: false, pid: e.pointerId};
+});
+$('main').addEventListener('pointermove', e => {
+  if(!swipe || e.pointerId !== swipe.pid) return;
+  const dx = e.clientX - swipe.x, dy = e.clientY - swipe.y;
+  if(!swipe.active){
+    if(Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)){ swipe = null; return; }
+    if(dx < -12 && Math.abs(dx) > Math.abs(dy) * 1.5){
+      swipe.active = true;
+      const r = swipe.row;
+      const label = document.createElement('div');
+      label.className = 'swipe-label'; label.textContent = 'Slet';
+      label.style.top = r.offsetTop + 'px'; label.style.height = r.offsetHeight + 'px';
+      r.parentElement.appendChild(label);
+      swipe.label = label;
+      r.style.transition = 'none';
+      try{ r.setPointerCapture(e.pointerId); }catch{}
+    } else return;
+  }
+  swipe.dx = Math.min(0, dx);
+  swipe.row.style.transform = `translateX(${swipe.dx}px)`;
+});
+function endSwipe(e){
+  if(!swipe) return;
+  const s = swipe; swipe = null;
+  if(!s.active){
+    if(e.type === 'pointerup' && Math.abs(e.clientX - s.x) < 10 && Math.abs(e.clientY - s.y) < 10) toggleWithAnimation(s.row, s.id);
+    return;
+  }
+  s.row.style.transition = 'transform .18s ease';
+  if(s.dx < -s.row.offsetWidth * 0.35){
+    s.row.style.transform = 'translateX(-105%)';
+    setTimeout(() => deleteItem(s.id), 170);
+  } else {
+    s.row.style.transform = '';
+    setTimeout(() => { s.label.remove(); s.row.style.transition = ''; }, 200);
+  }
+}
+$('main').addEventListener('pointerup', endSwipe);
+$('main').addEventListener('pointercancel', endSwipe);
+
+function toggleWithAnimation(row, id){
+  const it = state.items.find(i => i.id === id); if(!it) return;
+  if(!it.checked){
+    row.classList.add('checking');
+    setTimeout(() => toggleItem(id), 260);
+  } else toggleItem(id);
+}
+
+$('main').addEventListener('click', e => {
+  const edit = e.target.closest('[data-edit]');
+  if(edit){ openItemSheet(edit.dataset.edit); return; }
+  const quick = e.target.closest('[data-quick]');
+  if(quick){
+    const c = state.catalog[quick.dataset.quick];
+    if(c) addItem({name: c.name, qty: c.last_qty || '', category: c.category});
+    return;
+  }
+  const act = e.target.closest('[data-action]');
+  if(!act) return;
+  const list = currentList();
+  if(act.dataset.action === 'toggle-basket'){ state.basketOpen = !state.basketOpen; ls.set('indkob-basket-open', state.basketOpen); render(); }
+  if(act.dataset.action === 'clear-checked') clearChecked(list.id);
+  if(act.dataset.action === 'uncheck-all') uncheckAll(list.id);
+});
+$('listChips').addEventListener('click', e => {
+  const chip = e.target.closest('[data-list]');
+  if(chip){ selectList(chip.dataset.list); return; }
+  if(e.target.closest('[data-action="new-list"]')) openListSheet(null);
+});
+
+/* =========================================================
+   Sheets (bundark)
+   ========================================================= */
+let sheetCleanup = null;
+function openSheet(title, html, onMount){
+  $('toast').classList.remove('show');
+  $('sheetTitle').textContent = title;
+  $('sheetBody').innerHTML = html;
+  $('sheetBody').scrollTop = 0;
+  $('scrim').classList.add('show'); $('sheet').classList.add('show');
+  sheetCleanup = onMount ? onMount($('sheetBody')) : null;
+}
+function closeSheet(){
+  $('scrim').classList.remove('show'); $('sheet').classList.remove('show');
+  if(typeof sheetCleanup === 'function') sheetCleanup();
+  sheetCleanup = null;
+  if(document.activeElement && $('sheet').contains(document.activeElement)) document.activeElement.blur();
+}
+$('scrim').addEventListener('click', closeSheet);
+$('sheetClose').addEventListener('click', closeSheet);
+document.addEventListener('keydown', e => { if(e.key === 'Escape') closeSheet(); });
+
+function catPickerHTML(selected){
+  return `<div class="cat-grid">${categoryOrder().map(n => `<button type="button" class="cat-opt${n === selected ? ' sel' : ''}" data-cat="${esc(n)}"><span class="e">${CAT_EMOJI[n]}</span>${esc(n)}</button>`).join('')}</div>`;
+}
+
+function openItemSheet(id){
+  const it = state.items.find(i => i.id === id); if(!it) return;
+  const listOpts = state.lists.map(l => `<option value="${l.id}"${l.id === it.list_id ? ' selected' : ''}>${esc(l.icon)} ${esc(l.name)}</option>`).join('');
+  openSheet('Rediger vare', `
+    <div class="field"><label for="fName">Vare</label><input id="fName" value="${esc(it.name)}" autocapitalize="sentences"></div>
+    <div class="two">
+      <div class="field"><label for="fQty">Antal</label><div class="stepper"><button type="button" data-step="-1">−</button><input id="fQty" value="${esc(it.qty)}" placeholder="—"><button type="button" data-step="1">+</button></div></div>
+      <div class="field"><label for="fPrice">Pris (ca.)</label><input id="fPrice" inputmode="decimal" value="${it.price != null ? String(it.price).replace('.',',') : ''}" placeholder="kr"></div>
+    </div>
+    <div class="field"><label for="fNote">Note</label><input id="fNote" value="${esc(it.note)}" placeholder="fx økologisk, det store glas…"></div>
+    <label class="toggle-row"><span>🔴 Vigtig — må ikke glemmes</span><span class="switch"><input type="checkbox" id="fUrgent"${it.urgent ? ' checked' : ''}><span></span></span></label>
+    <div class="field"><label>Kategori</label>${catPickerHTML(it.category)}</div>
+    <div class="field"><label for="fList">Liste</label><select id="fList">${listOpts}</select></div>
+    <div class="btns"><button class="btn danger" id="fDelete" type="button">Slet</button><button class="btn" id="fSave" type="button">Gem</button></div>
+    ${it.added_by ? `<p class="muted" style="text-align:center;margin-top:1rem;">Tilføjet af ${esc(it.added_by)}${it.created_at ? ' · ' + new Date(it.created_at).toLocaleDateString('da-DK', {day:'numeric', month:'short'}) : ''}</p>` : ''}
+  `, body => {
+    let cat = it.category;
+    body.querySelectorAll('[data-cat]').forEach(b => b.addEventListener('click', () => {
+      cat = b.dataset.cat; body.querySelectorAll('[data-cat]').forEach(x => x.classList.toggle('sel', x === b));
+    }));
+    body.querySelectorAll('[data-step]').forEach(b => b.addEventListener('click', () => { $('fQty').value = bumpQty($('fQty').value, Number(b.dataset.step)); }));
+    $('fDelete').addEventListener('click', () => { closeSheet(); deleteItem(id); });
+    const save = () => {
+      const name = capitalize($('fName').value);
+      if(!name){ $('fName').focus(); return; }
+      let pr = $('fPrice').value.trim().replace(/\s*kr\.?$/i,'');
+      if(pr.includes(',')) pr = pr.replace(/\./g,'').replace(',','.');
+      const price = pr === '' ? null : (isNaN(Number(pr)) ? it.price : Number(pr));
+      updateItem(id, {name, qty: $('fQty').value.trim(), note: $('fNote').value.trim(), urgent: $('fUrgent').checked, category: cat, list_id: $('fList').value, price});
+      closeSheet();
+    };
+    $('fSave').addEventListener('click', save);
+    body.querySelectorAll('input').forEach(i => i.addEventListener('keydown', e => { if(e.key === 'Enter') save(); }));
+  });
+}
+
+function openListSheet(listId){
+  const l = listId ? state.lists.find(x => x.id === listId) : null;
+  let icon = l ? l.icon : '🛒';
+  openSheet(l ? 'Rediger liste' : 'Ny liste', `
+    <div class="field"><label for="lName">Navn</label><input id="lName" value="${l ? esc(l.name) : ''}" placeholder="fx Netto, Fest lørdag, Byggemarked" autocapitalize="sentences"></div>
+    <div class="field"><label>Ikon</label><div class="icon-pick">${LIST_ICONS.map(i => `<button type="button" data-icon="${i}" class="${i === icon ? 'sel' : ''}">${i}</button>`).join('')}</div></div>
+    <div class="btns">${l && state.lists.length > 1 ? '<button class="btn danger" id="lDelete" type="button">Slet liste</button>' : ''}<button class="btn" id="lSave" type="button">${l ? 'Gem' : 'Opret liste'}</button></div>
+  `, body => {
+    body.querySelectorAll('[data-icon]').forEach(b => b.addEventListener('click', () => { icon = b.dataset.icon; body.querySelectorAll('[data-icon]').forEach(x => x.classList.toggle('sel', x === b)); }));
+    const save = () => {
+      const name = capitalize($('lName').value); if(!name){ $('lName').focus(); return; }
+      if(l){ Object.assign(l, {name, icon}); enqueue({kind:'upsert', table:'shopping_lists', row: {...l}}); saveCache(); render(); }
+      else createList(name, icon);
+      closeSheet();
+    };
+    $('lSave').addEventListener('click', save);
+    $('lName').addEventListener('keydown', e => { if(e.key === 'Enter') save(); });
+    if($('lDelete')) $('lDelete').addEventListener('click', () => {
+      const n = listItems(l.id).length;
+      if(!confirm(`Slet listen "${l.name}"${n ? ` og dens ${n} varer` : ''}?`)) return;
+      state.lists = state.lists.filter(x => x.id !== l.id);
+      state.items = state.items.filter(i => i.list_id !== l.id);
+      enqueue({kind:'delete', table:'shopping_lists', id: l.id});
+      if(state.currentListId === l.id) state.currentListId = state.lists[0]?.id;
+      saveCache(); render(); closeSheet();
+    });
+    if(!l) setTimeout(() => $('lName').focus(), 280);
+  });
+}
+
+function openMenu(){
+  const list = currentList();
+  const theme = ls.get('indkob-theme', 'system');
+  openSheet('Menu', `
+    <div class="menu-list">
+      <button class="menu-item" data-m="templates"><span class="e">📋</span><span class="t">Skabeloner & retter<small>Tilføj alle ingredienser med ét tryk</small></span><span class="r">${state.templates.length}</span></button>
+      <button class="menu-item" data-m="catalog"><span class="e">⭐</span><span class="t">Faste varer<small>Det I plejer at købe — marker favoritter</small></span><span class="r">${Object.keys(state.catalog).length}</span></button>
+      <button class="menu-item" data-m="share"><span class="e">📤</span><span class="t">Del "${esc(list.name)}"<small>Send listen som tekst (SMS, Messenger…)</small></span></button>
+    </div>
+    <div class="menu-list">
+      <button class="menu-item" data-m="edit-list"><span class="e">${esc(list.icon)}</span><span class="t">Rediger "${esc(list.name)}"<small>Navn, ikon eller slet</small></span></button>
+      <button class="menu-item" data-m="reorder-lists"><span class="e">↕️</span><span class="t">Rækkefølge på lister</span></button>
+      <button class="menu-item" data-m="cat-order"><span class="e">🏬</span><span class="t">Butikkens rækkefølge<small>Sorter kategorier som du går rundt i butikken</small></span></button>
+    </div>
+    <div class="section-label">Udseende</div>
+    <div class="seg" id="themeSeg">
+      <button data-theme-set="system" class="${theme === 'system' ? 'on' : ''}">Automatisk</button>
+      <button data-theme-set="light" class="${theme === 'light' ? 'on' : ''}">Lys</button>
+      <button data-theme-set="dark" class="${theme === 'dark' ? 'on' : ''}">Mørk</button>
+    </div>
+    <div class="menu-list">
+      <button class="menu-item" data-m="help"><span class="e">💡</span><span class="t">Tips & genveje</span></button>
+      <button class="menu-item" data-m="logout"><span class="e">🚪</span><span class="t">Log ud<small>${esc(state.me || '')}</small></span></button>
+    </div>
+    <p class="muted" style="text-align:center;">Indkøb · bronimo.dk</p>
+  `, body => {
+    body.querySelectorAll('[data-theme-set]').forEach(b => b.addEventListener('click', () => {
+      setTheme(b.dataset.themeSet); body.querySelectorAll('[data-theme-set]').forEach(x => x.classList.toggle('on', x === b));
+    }));
+    body.querySelectorAll('[data-m]').forEach(b => b.addEventListener('click', () => {
+      const m = b.dataset.m;
+      if(m === 'templates') openTemplates();
+      if(m === 'catalog') openCatalog();
+      if(m === 'share') shareList();
+      if(m === 'edit-list') openListSheet(list.id);
+      if(m === 'reorder-lists') openReorderLists();
+      if(m === 'cat-order') openCatOrder();
+      if(m === 'help') openHelp();
+      if(m === 'logout') sb.auth.signOut().then(() => { localStorage.removeItem('indkob-cache'); location.reload(); });
+    }));
+  });
+}
+$('menuBtn').addEventListener('click', openMenu);
+
+function openTemplates(){
+  const list = currentList();
+  const draw = () => state.templates.length ? state.templates.map(t => `
+      <div class="menu-item" data-t="${t.id}"><span class="e">${esc(t.icon)}</span>
+        <span class="t">${esc(t.name)}<small>${(t.items||[]).map(i => esc(i.name)).join(', ')}</small></span>
+        <button class="act" data-t-del="${t.id}" type="button" aria-label="Slet skabelon">🗑</button>
+        <button class="btn small" data-t-add="${t.id}" type="button">Tilføj</button></div>`).join('')
+    : '<div class="menu-item"><span class="t muted">Ingen skabeloner endnu.</span></div>';
+  openSheet('Skabeloner & retter', `
+    <p class="muted" style="margin-top:0;">Tryk <b>Tilføj</b> for at lægge varerne på <b>${esc(list.icon)} ${esc(list.name)}</b>. Varer der allerede er på listen springes over.</p>
+    <div class="menu-list" id="tplList">${draw()}</div>
+    <div class="section-label">Ny skabelon</div>
+    <div class="field"><label for="tName">Navn</label><input id="tName" placeholder="fx Lasagne, Weekendmorgenmad"></div>
+    <div class="field"><label for="tItems">Varer (en pr. linje eller kommasepareret)</label><textarea id="tItems" placeholder="500 g hakket oksekød&#10;Lasagneplader&#10;2 ds hakkede tomater"></textarea></div>
+    <div class="btns"><button class="btn secondary" id="tFromList" type="button">Brug nuværende liste</button><button class="btn" id="tSave" type="button">Gem skabelon</button></div>
+  `, body => {
+    body.addEventListener('click', e => {
+      const add = e.target.closest('[data-t-add]');
+      if(add){ addTemplate(state.templates.find(t => t.id === add.dataset.tAdd), list.id); closeSheet(); return; }
+      const del = e.target.closest('[data-t-del]');
+      if(del){
+        const t = state.templates.find(x => x.id === del.dataset.tDel);
+        if(!confirm(`Slet skabelonen "${t.name}"?`)) return;
+        state.templates = state.templates.filter(x => x.id !== t.id);
+        enqueue({kind:'delete', table:'shopping_templates', id: t.id}); saveCache();
+        $('tplList').innerHTML = draw();
+      }
+    });
+    $('tFromList').addEventListener('click', () => {
+      const its = listItems(list.id);
+      $('tItems').value = its.map(i => (i.qty ? i.qty + ' ' : '') + i.name).join('\n');
+      if(!$('tName').value) $('tName').focus();
+    });
+    $('tSave').addEventListener('click', () => {
+      const name = capitalize($('tName').value);
+      const items = $('tItems').value.split(/[\n,]+/).map(s => s.trim()).filter(Boolean).map(s => { const p = parseEntry(s); return {name: p.name, qty: p.qty, category: guessCategory(p.name)}; });
+      if(!name){ $('tName').focus(); return; }
+      if(!items.length){ $('tItems').focus(); return; }
+      const row = {id: uuid(), name, icon: '📋', items, created_at: nowIso()};
+      state.templates.push(row); enqueue({kind:'upsert', table:'shopping_templates', row}); saveCache();
+      $('tName').value = ''; $('tItems').value = '';
+      $('tplList').innerHTML = draw();
+      showToast(`Skabelonen "${name}" er gemt`);
+    });
+  });
+}
+
+function openCatalog(){
+  const list = currentList();
+  let filter = '';
+  const draw = () => {
+    const rows = Object.values(state.catalog)
+      .filter(c => !filter || c.name_key.includes(filter))
+      .sort((a,b) => (b.favorite - a.favorite) || (b.use_count - a.use_count) || a.name.localeCompare(b.name, 'da'));
+    if(!rows.length) return '<div class="menu-item"><span class="t muted">Ingen varer fundet. Varer du tilføjer bliver husket her automatisk.</span></div>';
+    return rows.map(c => `<div class="menu-item" data-k="${esc(c.name_key)}">
+        <button class="act${c.favorite ? ' on' : ''}" data-fav type="button" aria-label="Favorit">${c.favorite ? '★' : '☆'}</button>
+        <span class="t">${esc(c.name)}<small>${CAT_EMOJI[c.category] || ''} ${esc(c.category)} · købt ${c.use_count}×${c.last_price != null ? ' · ' + kr(Number(c.last_price)) : ''}</small></span>
+        <button class="act" data-cdel type="button" aria-label="Glem vare">🗑</button>
+        <button class="btn small" data-cadd type="button">＋</button></div>`).join('');
+  };
+  openSheet('Faste varer', `
+    <p class="muted" style="margin-top:0;">⭐ Favoritter vises altid øverst som hurtige forslag. Tryk ＋ for at lægge på <b>${esc(list.name)}</b>.</p>
+    <input class="search" id="cSearch" type="search" placeholder="Søg…">
+    <div class="menu-list" id="cList">${draw()}</div>
+  `, body => {
+    $('cSearch').addEventListener('input', e => { filter = keyOf(e.target.value); $('cList').innerHTML = draw(); });
+    $('cList').addEventListener('click', e => {
+      const row = e.target.closest('[data-k]'); if(!row) return;
+      const c = state.catalog[row.dataset.k]; if(!c) return;
+      if(e.target.closest('[data-fav]')){ c.favorite = !c.favorite; enqueue({kind:'upsert', table:'shopping_catalog', row: {...c}}); saveCache(); $('cList').innerHTML = draw(); render(); }
+      else if(e.target.closest('[data-cdel]')){ delete state.catalog[c.name_key]; enqueue({kind:'delete', table:'shopping_catalog', id: c.name_key}); saveCache(); $('cList').innerHTML = draw(); render(); }
+      else if(e.target.closest('[data-cadd]')){ addItem({name: c.name, qty: c.last_qty || '', category: c.category}); showToast(`${c.name} tilføjet til ${list.name}`); }
+    });
+  });
+}
+
+function openCatOrder(){
+  let order = categoryOrder();
+  const draw = () => order.map((n, i) => `<div class="menu-item"><span class="e">${CAT_EMOJI[n]}</span><span class="t">${esc(n)}</span>
+      <button class="act" data-up="${i}" type="button" ${i === 0 ? 'disabled style="opacity:.3"' : ''} aria-label="Flyt op">↑</button>
+      <button class="act" data-down="${i}" type="button" ${i === order.length - 1 ? 'disabled style="opacity:.3"' : ''} aria-label="Flyt ned">↓</button></div>`).join('');
+  openSheet('Butikkens rækkefølge', `
+    <p class="muted" style="margin-top:0;">Listen sorteres efter denne rækkefølge, så du kan gå én runde i butikken. Gemmes på denne telefon.</p>
+    <div class="menu-list" id="coList">${draw()}</div>
+    <div class="btns"><button class="btn secondary" id="coReset" type="button">Nulstil</button></div>
+  `, body => {
+    $('coList').addEventListener('click', e => {
+      const up = e.target.closest('[data-up]'), down = e.target.closest('[data-down]');
+      const i = up ? +up.dataset.up : down ? +down.dataset.down : -1; if(i < 0) return;
+      const j = up ? i - 1 : i + 1; if(j < 0 || j >= order.length) return;
+      [order[i], order[j]] = [order[j], order[i]];
+      ls.set('indkob-cat-order', order); $('coList').innerHTML = draw(); render();
+    });
+    $('coReset').addEventListener('click', () => { localStorage.removeItem('indkob-cat-order'); order = categoryOrder(); $('coList').innerHTML = draw(); render(); });
+  });
+}
+
+function openReorderLists(){
+  const draw = () => state.lists.map((l, i) => `<div class="menu-item"><span class="e">${esc(l.icon)}</span><span class="t">${esc(l.name)}<small>${listItems(l.id).filter(x => !x.checked).length} varer</small></span>
+      <button class="act" data-up="${i}" type="button" ${i === 0 ? 'disabled style="opacity:.3"' : ''}>↑</button>
+      <button class="act" data-down="${i}" type="button" ${i === state.lists.length - 1 ? 'disabled style="opacity:.3"' : ''}>↓</button></div>`).join('');
+  openSheet('Lister', `<div class="menu-list" id="rlList">${draw()}</div><div class="btns"><button class="btn" id="rlNew" type="button">＋ Ny liste</button></div>`, body => {
+    $('rlList').addEventListener('click', e => {
+      const up = e.target.closest('[data-up]'), down = e.target.closest('[data-down]');
+      const i = up ? +up.dataset.up : down ? +down.dataset.down : -1; if(i < 0) return;
+      const j = up ? i - 1 : i + 1; if(j < 0 || j >= state.lists.length) return;
+      [state.lists[i], state.lists[j]] = [state.lists[j], state.lists[i]];
+      state.lists.forEach((l, k) => { if(l.position !== k){ l.position = k; enqueue({kind:'upsert', table:'shopping_lists', row: {...l}}); } });
+      saveCache(); $('rlList').innerHTML = draw(); render();
+    });
+    $('rlNew').addEventListener('click', () => openListSheet(null));
+  });
+}
+
+function openHelp(){
+  openSheet('Tips & genveje', `
+    <div class="menu-list">
+      <div class="menu-item"><span class="e">⌨️</span><span class="t"><b>2 l mælk</b> eller <b>mælk 2l</b><small>Antal og enhed bliver genkendt automatisk</small></span></div>
+      <div class="menu-item"><span class="e">✍️</span><span class="t"><b>brød, æg og smør</b><small>Tilføj flere varer på én gang med komma</small></span></div>
+      <div class="menu-item"><span class="e">🔴</span><span class="t"><b>!kaffe</b><small>Udråbstegn markerer en vare som vigtig — den kommer øverst</small></span></div>
+      <div class="menu-item"><span class="e">👆</span><span class="t">Tryk på en vare<small>Lægger den i kurven. Tryk igen for at fortryde</small></span></div>
+      <div class="menu-item"><span class="e">👈</span><span class="t">Swipe til venstre<small>Sletter varen (kan fortrydes)</small></span></div>
+      <div class="menu-item"><span class="e">⋯</span><span class="t">Prikkerne til højre<small>Rediger antal, pris, note, kategori eller flyt til anden liste</small></span></div>
+      <div class="menu-item"><span class="e">🛒</span><span class="t">Handl-knappen<small>Store knapper, fremdrift og skærmen holdes tændt mens du handler</small></span></div>
+      <div class="menu-item"><span class="e">📱</span><span class="t">Føj til hjemmeskærm<small>Safari: Del → "Føj til hjemmeskærm". Så åbner den som en app</small></span></div>
+    </div>`);
+}
+
+async function shareList(){
+  const list = currentList();
+  const open = listItems(list.id).filter(i => !i.checked);
+  const order = categoryOrder();
+  open.sort((a,b) => order.indexOf(a.category) - order.indexOf(b.category));
+  let text = `${list.icon} ${list.name}\n`, lastCat = null;
+  for(const i of open){
+    if(i.category !== lastCat){ text += `\n${CAT_EMOJI[i.category] || ''} ${i.category}\n`; lastCat = i.category; }
+    text += `☐ ${i.qty ? i.qty + ' ' : ''}${i.name}${i.note ? ' (' + i.note + ')' : ''}\n`;
+  }
+  if(!open.length) text += '\n(Listen er tom)\n';
+  try{
+    if(navigator.share){ await navigator.share({title: list.name, text}); }
+    else { await navigator.clipboard.writeText(text); showToast('Listen er kopieret'); }
+  }catch(err){
+    if(err && err.name === 'AbortError') return;
+    try{ await navigator.clipboard.writeText(text); showToast('Listen er kopieret'); }catch{ showToast('Kunne ikke dele listen'); }
+  }
+}
+
+/* =========================================================
+   Handletilstand (holder skærmen tændt)
+   ========================================================= */
+let wakeLock = null;
+async function setShopping(on){
+  state.shopping = on;
+  document.body.classList.toggle('shopping', on);
+  $('shopBtn').classList.toggle('on', on);
+  $('shopBtn').setAttribute('aria-pressed', on);
+  $('shopBtn').textContent = on ? '✓ Færdig' : '🛒 Handl';
+  try{
+    if(on && 'wakeLock' in navigator){ wakeLock = await navigator.wakeLock.request('screen'); }
+    else if(!on && wakeLock){ await wakeLock.release(); wakeLock = null; }
+  }catch{}
+  render();
+}
+$('shopBtn').addEventListener('click', () => {
+  if(state.shopping){
+    const list = currentList();
+    const done = listItems(list.id).filter(i => i.checked).length;
+    setShopping(false);
+    if(done) showToast(`Færdig! ${done} ${done === 1 ? 'vare' : 'varer'} i kurven`, 'Ryd kurv', () => clearChecked(list.id));
+  } else setShopping(true);
+});
+
+/* =========================================================
+   Toast
+   ========================================================= */
+let toastTimer = null, toastAction = null;
+function showToast(text, actionLabel, action){
+  $('toastText').textContent = text;
+  const btn = $('toastAction');
+  btn.textContent = actionLabel || '';
+  btn.classList.toggle('hidden', !actionLabel);
+  toastAction = action || null;
+  $('toast').classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => $('toast').classList.remove('show'), actionLabel ? 5000 : 2600);
+}
+$('toastAction').addEventListener('click', () => { const a = toastAction; toastAction = null; $('toast').classList.remove('show'); if(a) a(); });
+
+/* =========================================================
+   Tema
+   ========================================================= */
+function setTheme(t){
+  ls.set('indkob-theme', t);
+  if(t === 'system') document.documentElement.removeAttribute('data-theme');
+  else document.documentElement.setAttribute('data-theme', t);
+}
+setTheme(ls.get('indkob-theme', 'system'));
+
+/* =========================================================
+   Login & opstart
+   ========================================================= */
+function showAuth(msg){
+  $('auth').classList.remove('hidden'); $('app').classList.add('hidden');
+  if(msg) $('authError').textContent = msg;
+}
+let booted = false;
+async function boot(){
+  $('auth').classList.add('hidden'); $('app').classList.remove('hidden');
+  if(booted) return; booted = true;
+  loadCache(); render();
+  const { data: name, error } = await sb.rpc('my_display_name');
+  if(!error){
+    if(!name){ await sb.auth.signOut(); booted = false; showAuth('Din konto har ikke adgang endnu. Bed om at blive tilføjet til familien.'); return; }
+    state.me = name; ls.set('indkob-me', name);
+  }
+  await refreshFromServer();
+  subscribeRealtime();
+}
+document.addEventListener('visibilitychange', () => {
+  if(document.visibilityState === 'visible' && booted){
+    refreshFromServer();
+    if(state.shopping && 'wakeLock' in navigator && (!wakeLock || wakeLock.released)) navigator.wakeLock.request('screen').then(w => wakeLock = w).catch(() => {});
+  }
+});
+
+if(!window.supabase || typeof window.supabase.createClient !== 'function'){
+  // Supabase-biblioteket kunne ikke hentes (typisk offline). Vis cachede data, hvis vi har dem.
+  if(ls.get('indkob-cache', null)){ $('auth').classList.add('hidden'); $('app').classList.remove('hidden'); loadCache(); render(); showToast('Offline — viser seneste kendte liste'); }
+  else showAuth('Kunne ikke indlæse — tjek internetforbindelsen og genindlæs siden.');
+} else {
+  sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  sb.auth.onAuthStateChange((event, session) => {
+    if(session) setTimeout(boot, 0); // uden for auth-callback, jf. supabase-js anbefaling
+    else if(!navigator.onLine && ls.get('indkob-cache', null)){ $('auth').classList.add('hidden'); $('app').classList.remove('hidden'); loadCache(); render(); }
+    else { booted = false; showAuth(); }
+  });
+  const doLogin = async () => {
+    const email = $('authEmail').value.trim(), password = $('authPassword').value;
+    if(!email || !password){ $('authError').textContent = 'Udfyld e-mail og adgangskode.'; return; }
+    $('authError').textContent = 'Logger ind…';
+    const { error } = await sb.auth.signInWithPassword({email, password});
+    $('authError').textContent = error ? (error.message === 'Invalid login credentials' ? 'Forkert e-mail eller adgangskode.' : error.message) : '';
+  };
+  $('authLoginBtn').addEventListener('click', doLogin);
+  $('authPassword').addEventListener('keydown', e => { if(e.key === 'Enter') doLogin(); });
+  $('authSignupBtn').addEventListener('click', async () => {
+    const email = $('authEmail').value.trim(), password = $('authPassword').value;
+    if(!email || password.length < 6){ $('authError').textContent = 'Skriv e-mail og en adgangskode på mindst 6 tegn.'; return; }
+    $('authError').textContent = 'Opretter konto…';
+    const { error } = await sb.auth.signUp({email, password});
+    $('authError').textContent = error ? error.message : 'Konto oprettet — tjek din mail og log så ind.';
+  });
+}
+
+if('serviceWorker' in navigator){
+  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(err => console.error('Service worker fejlede:', err)));
+}
+</script>
+</body>
+</html>

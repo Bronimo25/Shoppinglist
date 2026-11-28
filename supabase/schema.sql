@@ -1,0 +1,77 @@
+-- Indkøb: tabeller i Supabase-projektet "budgetoverblik" (deler login og allowed_users med budgetappen).
+-- Anvendt som migration "indkob_schema". Bruger eksisterende public.is_allowed_user() og public.set_updated_at().
+
+create table public.shopping_lists (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  icon text not null default '🛒',
+  position int not null default 0,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table public.shopping_items (
+  id uuid primary key default gen_random_uuid(),
+  list_id uuid not null references public.shopping_lists(id) on delete cascade,
+  name text not null,
+  qty text not null default '',
+  category text not null default 'Andet',
+  note text not null default '',
+  price numeric(10,2),
+  urgent boolean not null default false,
+  checked boolean not null default false,
+  checked_at timestamptz,
+  added_by text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index shopping_items_list_idx on public.shopping_items(list_id);
+
+-- Husker varer man har købt: kategori, seneste antal/pris, antal gange og favorit
+create table public.shopping_catalog (
+  name_key text primary key,
+  name text not null,
+  category text not null default 'Andet',
+  last_qty text not null default '',
+  last_price numeric(10,2),
+  use_count int not null default 0,
+  favorite boolean not null default false,
+  last_used timestamptz not null default now()
+);
+
+create table public.shopping_templates (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  icon text not null default '📋',
+  items jsonb not null default '[]'::jsonb,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create trigger shopping_lists_updated before update on public.shopping_lists for each row execute function public.set_updated_at();
+create trigger shopping_items_updated before update on public.shopping_items for each row execute function public.set_updated_at();
+create trigger shopping_templates_updated before update on public.shopping_templates for each row execute function public.set_updated_at();
+
+alter table public.shopping_lists enable row level security;
+alter table public.shopping_items enable row level security;
+alter table public.shopping_catalog enable row level security;
+alter table public.shopping_templates enable row level security;
+
+do $$
+declare t text;
+begin
+  foreach t in array array['shopping_lists','shopping_items','shopping_catalog','shopping_templates'] loop
+    execute format('create policy "allowed users all %1$s" on public.%1$I for all to authenticated using (public.is_allowed_user()) with check (public.is_allowed_user())', t);
+  end loop;
+end $$;
+
+create or replace function public.my_display_name()
+returns text language sql stable security definer set search_path = public as $$
+  select coalesce(display_name, split_part(email,'@',1)) from allowed_users where email = auth.jwt() ->> 'email';
+$$;
+revoke execute on function public.my_display_name() from anon, public;
+grant execute on function public.my_display_name() to authenticated;
+
+alter table public.shopping_items replica identity full;
+alter table public.shopping_lists replica identity full;
+alter publication supabase_realtime add table public.shopping_items, public.shopping_lists, public.shopping_catalog, public.shopping_templates;
