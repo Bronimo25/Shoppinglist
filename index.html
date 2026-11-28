@@ -176,6 +176,15 @@
   .cat-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:.4rem;}
   .cat-opt{border:1.5px solid var(--line);background:var(--bg-alt);border-radius:12px;padding:.5rem .3rem;font-size:.74rem;display:flex;flex-direction:column;align-items:center;gap:.15rem;line-height:1.15;text-align:center;}
   .cat-opt .e{font-size:1.25rem;}
+  .pick-row{cursor:pointer;}
+  .pick-row:disabled{opacity:.55;}
+  .pick-box{width:24px;height:24px;border-radius:7px;border:2px solid color-mix(in srgb, var(--muted) 60%, transparent);display:grid;place-items:center;flex:none;font-size:.85rem;font-weight:700;color:#fff;}
+  .pick-row.picked .pick-box, .pick-row:disabled .pick-box{background:var(--positive);border-color:var(--positive);}
+  .pick-row[data-new] .pick-box{color:var(--accent);border-color:var(--accent);}
+  .pick-head{font-size:.74rem;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);padding:.7rem 1rem .35rem;border-top:1px solid var(--line);background:var(--bg);}
+  .pick-list .pick-head:first-child{border-top:none;}
+  .pick-list .menu-item{min-height:48px;padding:.65rem 1rem;}
+  .tpl-qty{width:84px;height:36px;border-radius:9px;border:1.5px solid var(--line);background:var(--bg);padding:0 .5rem;font-size:16px;text-align:center;flex:none;}
   .cat-opt.new-cat{border-style:dashed;color:var(--muted);}
   .cat-opt.sel{border-color:var(--accent);background:var(--accent-soft);font-weight:600;}
 
@@ -1357,50 +1366,158 @@ function openMenu(){
 }
 $('menuBtn').addEventListener('click', openMenu);
 
+const TPL_ICONS = ['📋','🍝','🌮','🍕','🍔','🥗','🍲','🥘','🍛','🍣','🥞','🥣','🍰','🎂','🎉','🎄','🧺','🏕️','👶','🐾'];
+
 function openTemplates(){
   const list = currentList();
-  const draw = () => state.templates.length ? state.templates.map(t => `
-      <div class="menu-item" data-t="${t.id}"><span class="e">${esc(t.icon)}</span>
-        <span class="t">${esc(t.name)}<small>${(t.items||[]).map(i => esc(i.name)).join(', ')}</small></span>
-        <button class="act" data-t-del="${t.id}" type="button" aria-label="Slet skabelon">🗑</button>
-        <button class="btn small" data-t-add="${t.id}" type="button">Tilføj</button></div>`).join('')
-    : '<div class="menu-item"><span class="t muted">Ingen skabeloner endnu.</span></div>';
+  const onList = new Set(listItems(list.id).filter(i => !i.checked).map(i => keyOf(i.name)));
+  const draw = () => state.templates.length ? state.templates.map(t => {
+      const its = t.items || [];
+      const missing = its.filter(i => !onList.has(keyOf(i.name))).length;
+      return `<div class="menu-item">
+        <span class="e">${esc(t.icon)}</span>
+        <span class="t" data-t-edit="${t.id}">${esc(t.name)}<small>${its.length} varer · ${esc(its.slice(0,4).map(i => i.name).join(', '))}${its.length > 4 ? '…' : ''}</small></span>
+        <button class="act" data-t-edit="${t.id}" type="button" aria-label="Rediger">✎</button>
+        <button class="btn small" data-t-use="${t.id}" type="button" ${missing ? '' : 'disabled style="opacity:.45"'}>${missing ? 'Brug' : '✓'}</button></div>`;
+    }).join('')
+    : '<div class="menu-item"><span class="t muted">Ingen skabeloner endnu. Lav en til jeres faste retter, fx lasagne eller taco.</span></div>';
   openSheet('Skabeloner & retter', `
-    <p class="muted" style="margin-top:0;">Tryk <b>Tilføj</b> for at lægge varerne på <b>${esc(list.icon)} ${esc(list.name)}</b>. Varer der allerede er på listen springes over.</p>
+    <p class="muted" style="margin-top:0;">Tryk <b>Brug</b> for at lægge varerne på <b>${esc(list.icon)} ${esc(list.name)}</b>. Du kan fravælge det, I har hjemme. Tryk ✎ for at rette i en skabelon.</p>
     <div class="menu-list" id="tplList">${draw()}</div>
-    <div class="section-label">Ny skabelon</div>
-    <div class="field"><label for="tName">Navn</label><input id="tName" placeholder="fx Lasagne, Weekendmorgenmad"></div>
-    <div class="field"><label for="tItems">Varer (en pr. linje eller kommasepareret)</label><textarea id="tItems" placeholder="500 g hakket oksekød&#10;Lasagneplader&#10;2 ds hakkede tomater"></textarea></div>
-    <div class="btns"><button class="btn secondary" id="tFromList" type="button">Brug nuværende liste</button><button class="btn" id="tSave" type="button">Gem skabelon</button></div>
+    <div class="btns"><button class="btn" id="tNew" type="button">＋ Ny skabelon / ret</button></div>
   `, body => {
     body.addEventListener('click', e => {
-      const add = e.target.closest('[data-t-add]');
-      if(add){ addTemplate(state.templates.find(t => t.id === add.dataset.tAdd), list.id); closeSheet(); return; }
-      const del = e.target.closest('[data-t-del]');
-      if(del){
-        const t = state.templates.find(x => x.id === del.dataset.tDel);
-        if(!confirm(`Slet skabelonen "${t.name}"?`)) return;
-        state.templates = state.templates.filter(x => x.id !== t.id);
-        enqueue({kind:'delete', table:'shopping_templates', id: t.id}); saveCache();
-        $('tplList').innerHTML = draw();
-      }
+      const use = e.target.closest('[data-t-use]');
+      if(use){ openTemplateUse(state.templates.find(t => t.id === use.dataset.tUse)); return; }
+      const ed = e.target.closest('[data-t-edit]');
+      if(ed){ openTemplateEditor(state.templates.find(t => t.id === ed.dataset.tEdit)); return; }
     });
+    $('tNew').addEventListener('click', () => openTemplateEditor(null));
+  });
+}
+
+// Vælg hvilke varer fra retten der skal på listen (fravælg det I har hjemme)
+function openTemplateUse(t){
+  const list = currentList();
+  const onList = new Set(listItems(list.id).filter(i => !i.checked).map(i => keyOf(i.name)));
+  const its = (t.items || []).map(i => ({...i, on: onList.has(keyOf(i.name))}));
+  const picked = new Set(its.map((i, k) => i.on ? null : k).filter(k => k !== null));
+  const draw = () => its.map((i, k) => `<button type="button" class="menu-item pick-row${picked.has(k) ? ' picked' : ''}" data-k="${k}" ${i.on ? 'disabled' : ''}>
+      <span class="pick-box">${picked.has(k) || i.on ? '✓' : ''}</span>
+      <span class="t">${esc(i.name)}<small>${catEmoji(i.category)} ${esc(i.category)}${i.on ? ' · allerede på listen' : ''}</small></span>
+      ${i.qty ? `<span class="qty">${esc(i.qty)}</span>` : ''}</button>`).join('');
+  const label = () => picked.size ? `Læg ${picked.size} ${picked.size === 1 ? 'vare' : 'varer'} på ${list.name}` : 'Vælg mindst én vare';
+  openSheet(`${t.icon} ${t.name}`, `
+    <p class="muted" style="margin-top:0;">Fjern fluebenet ved det, I allerede har hjemme.</p>
+    <div class="menu-list" id="tuList">${draw()}</div>
+    <div class="btns"><button class="btn secondary small" id="tuBack" type="button">‹ Tilbage</button><button class="btn" id="tuAdd" type="button">${esc(label())}</button></div>
+  `, body => {
+    $('tuList').addEventListener('click', e => {
+      const r = e.target.closest('[data-k]'); if(!r || r.disabled) return;
+      const k = +r.dataset.k; picked.has(k) ? picked.delete(k) : picked.add(k);
+      $('tuList').innerHTML = draw(); $('tuAdd').textContent = label();
+    });
+    $('tuBack').addEventListener('click', openTemplates);
+    $('tuAdd').addEventListener('click', () => {
+      if(!picked.size) return;
+      addTemplate({...t, items: [...picked].map(k => its[k])}, list.id);
+      closeSheet();
+    });
+  });
+}
+
+// Opret/rediger skabelon — vælg varer fra Faste varer (søg) eller skriv nye
+function openTemplateEditor(t){
+  let icon = t ? t.icon : '🍝';
+  const sel = (t ? t.items || [] : []).map(i => ({...i}));
+  let q = '';
+  const inSel = key => sel.findIndex(i => keyOf(i.name) === key);
+  const selHTML = () => sel.length ? sel.map((i, k) => `<div class="menu-item">
+      <span class="e">${catEmoji(i.category)}</span><span class="t">${esc(i.name)}</span>
+      <input class="tpl-qty" data-qk="${k}" value="${esc(i.qty || '')}" placeholder="antal">
+      <button class="act" data-rm="${k}" type="button" aria-label="Fjern">✕</button></div>`).join('')
+    : '<div class="menu-item"><span class="t muted">Ingen varer endnu — vælg nedenfor.</span></div>';
+  const pickHTML = () => {
+    const order = categoryOrder();
+    let rows = Object.values(state.catalog);
+    if(q) rows = rows.filter(c => c.name_key.includes(q));
+    rows.sort((a,b) => (order.indexOf(a.category) - order.indexOf(b.category)) || a.name.localeCompare(b.name, 'da'));
+    let html = '', newRow = '';
+    if(q && !state.catalog[q]){
+      const p = parseEntry(q);
+      newRow = `<button type="button" class="menu-item pick-row" data-new="1"><span class="pick-box">＋</span><span class="t">Tilføj "${esc(p.name)}"${p.qty ? ' · ' + esc(p.qty) : ''}<small>Ny vare · ${catEmoji(guessCategory(p.name))} ${esc(guessCategory(p.name))}</small></span></button>`;
+    }
+    let last = null;
+    for(const c of rows.slice(0, q ? 60 : 400)){
+      if(!q && c.category !== last){ html += `<div class="pick-head">${catEmoji(c.category)} ${esc(c.category)}</div>`; last = c.category; }
+      const on = inSel(c.name_key) >= 0;
+      html += `<button type="button" class="menu-item pick-row${on ? ' picked' : ''}" data-key="${esc(c.name_key)}"><span class="pick-box">${on ? '✓' : ''}</span><span class="t">${esc(c.name)}${q ? `<small>${catEmoji(c.category)} ${esc(c.category)}</small>` : ''}</span>${c.favorite ? '<span class="r">⭐</span>' : ''}</button>`;
+    }
+    if(!html && !newRow) html = '<div class="menu-item"><span class="t muted">Ingen faste varer fundet.</span></div>';
+    return html + newRow; // eksisterende faste varer først, "Tilføj ny" til sidst
+  };
+  openSheet(t ? 'Rediger skabelon' : 'Ny skabelon / ret', `
+    <div class="field"><label for="tName">Navn</label><input id="tName" value="${t ? esc(t.name) : ''}" placeholder="fx Lasagne, Taco-fredag, Madpakker" autocapitalize="sentences"></div>
+    <div class="field"><label>Ikon</label><div class="icon-pick" id="tIcon">${TPL_ICONS.map(e => `<button type="button" data-ic="${e}" class="${e === icon ? 'sel' : ''}">${e}</button>`).join('')}</div></div>
+    <div class="section-label">I retten (<span id="tCount">${sel.length}</span>)</div>
+    <div class="menu-list" id="tSel">${selHTML()}</div>
+    <div class="section-label">Vælg fra faste varer</div>
+    <input class="search" id="tSearch" type="search" placeholder="Søg, fx hakket, ost, tortilla… eller skriv en ny vare" autocomplete="off">
+    <div class="menu-list pick-list" id="tPick">${pickHTML()}</div>
+    <div class="btns" style="position:sticky;bottom:0;background:var(--bg);padding:.6rem 0 .2rem;">
+      ${t ? '<button class="btn danger small" id="tDel" type="button">Slet</button>' : ''}
+      <button class="btn secondary small" id="tFromList" type="button">＋ Fra listen</button>
+      <button class="btn" id="tSave" type="button">Gem</button>
+    </div>
+  `, body => {
+    const refresh = () => { $('tSel').innerHTML = selHTML(); $('tPick').innerHTML = pickHTML(); $('tCount').textContent = sel.length; };
+    const toggleKey = key => {
+      const k = inSel(key);
+      if(k >= 0) sel.splice(k, 1);
+      else { const c = state.catalog[key]; sel.push({name: c.name, qty: c.last_qty || '', category: c.category}); }
+      refresh();
+    };
+    $('tIcon').addEventListener('click', e => { const b = e.target.closest('[data-ic]'); if(!b) return; icon = b.dataset.ic; $('tIcon').querySelectorAll('[data-ic]').forEach(x => x.classList.toggle('sel', x === b)); });
+    $('tSearch').addEventListener('input', e => { q = keyOf(e.target.value); $('tPick').innerHTML = pickHTML(); });
+    $('tSearch').addEventListener('keydown', e => {
+      if(e.key !== 'Enter') return; e.preventDefault();
+      const first = $('tPick').querySelector('[data-key]') || $('tPick').querySelector('[data-new]'); if(first) first.click();
+    });
+    $('tPick').addEventListener('click', e => {
+      const r = e.target.closest('.pick-row'); if(!r) return;
+      if(r.dataset.new){
+        const p = parseEntry($('tSearch').value);
+        if(p.name && inSel(keyOf(p.name)) < 0) sel.push({name: p.name, qty: p.qty, category: guessCategory(p.name)});
+        $('tSearch').value = ''; q = ''; refresh(); $('tSearch').focus();
+        return;
+      }
+      toggleKey(r.dataset.key);
+      if(q){ $('tSearch').value = ''; q = ''; $('tPick').innerHTML = pickHTML(); $('tSearch').focus(); }
+    });
+    $('tSel').addEventListener('click', e => { const rm = e.target.closest('[data-rm]'); if(rm){ sel.splice(+rm.dataset.rm, 1); refresh(); } });
+    $('tSel').addEventListener('input', e => { const qi = e.target.closest('[data-qk]'); if(qi) sel[+qi.dataset.qk].qty = qi.value.trim(); });
     $('tFromList').addEventListener('click', () => {
-      const its = listItems(list.id);
-      $('tItems').value = its.map(i => (i.qty ? i.qty + ' ' : '') + i.name).join('\n');
-      if(!$('tName').value) $('tName').focus();
+      let n = 0;
+      listItems(currentList().id).filter(i => !i.checked).forEach(i => { if(inSel(keyOf(i.name)) < 0){ sel.push({name: i.name, qty: i.qty, category: i.category}); n++; } });
+      refresh(); showToast(n ? `${n} varer fra listen tilføjet` : 'Alt fra listen er allerede med');
+    });
+    if($('tDel')) $('tDel').addEventListener('click', () => {
+      if(!confirm(`Slet skabelonen "${t.name}"?`)) return;
+      state.templates = state.templates.filter(x => x.id !== t.id);
+      enqueue({kind:'delete', table:'shopping_templates', id: t.id}); saveCache();
+      openTemplates();
     });
     $('tSave').addEventListener('click', () => {
       const name = capitalize($('tName').value);
-      const items = $('tItems').value.split(/[\n,]+/).map(s => s.trim()).filter(Boolean).map(s => { const p = parseEntry(s); return {name: p.name, qty: p.qty, category: guessCategory(p.name)}; });
-      if(!name){ $('tName').focus(); return; }
-      if(!items.length){ $('tItems').focus(); return; }
-      const row = {id: uuid(), name, icon: '📋', items, created_at: nowIso()};
-      state.templates.push(row); enqueue({kind:'upsert', table:'shopping_templates', row}); saveCache();
-      $('tName').value = ''; $('tItems').value = '';
-      $('tplList').innerHTML = draw();
-      showToast(`Skabelonen "${name}" er gemt`);
+      if(!name){ $('tName').focus(); body.scrollTo({top: 0, behavior: 'smooth'}); showToast('Giv skabelonen et navn'); return; }
+      if(!sel.length){ showToast('Vælg mindst én vare'); $('tSearch').focus(); return; }
+      if(t){ Object.assign(t, {name, icon, items: sel}); enqueue({kind:'upsert', table:'shopping_templates', row: {...t}}); }
+      else { const row = {id: uuid(), name, icon, items: sel, created_at: nowIso()}; state.templates.push(row); enqueue({kind:'upsert', table:'shopping_templates', row}); }
+      saveCache();
+      showToast(`"${name}" er gemt`);
+      openTemplates();
     });
+    if(!t) setTimeout(() => $('tName').focus(), 280);
   });
 }
 
