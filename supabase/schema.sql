@@ -75,3 +75,23 @@ grant execute on function public.my_display_name() to authenticated;
 alter table public.shopping_items replica identity full;
 alter table public.shopping_lists replica identity full;
 alter publication supabase_realtime add table public.shopping_items, public.shopping_lists, public.shopping_catalog, public.shopping_templates;
+
+-- Prislog (migration "indkob_prices"): set/købte priser pr. vare, med beregnet kilo-/liter-/stykpris
+create table public.shopping_prices (
+  id uuid primary key default gen_random_uuid(),
+  name_key text not null,
+  price numeric(10,2),
+  amount numeric(12,4),
+  unit text check (unit in ('kg','l','stk')),
+  unit_price numeric(12,2),
+  store text not null default '',
+  kind text not null default 'set' check (kind in ('set','købt')),
+  note text not null default '',
+  seen_at timestamptz not null default now(),
+  added_by text,
+  created_at timestamptz not null default now()
+);
+create index shopping_prices_key_idx on public.shopping_prices(name_key);
+alter table public.shopping_prices enable row level security;
+create policy "allowed users all shopping_prices" on public.shopping_prices for all to authenticated using (public.is_allowed_user()) with check (public.is_allowed_user());
+alter publication supabase_realtime add table public.shopping_prices;
