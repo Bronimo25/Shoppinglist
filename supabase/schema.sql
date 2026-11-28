@@ -120,3 +120,37 @@ returns void language sql security invoker set search_path = public as $$
 $$;
 revoke execute on function public.shopping_move_category(text,text) from anon, public;
 grant execute on function public.shopping_move_category(text,text) to authenticated;
+
+-- Papirkurv (migrations "indkob_trash" + fixes): alt der slettes gemmes i 15 dage via triggere,
+-- genskabes med shopping_restore(), og ryddes dagligt af pg_cron.
+create table public.shopping_trash (
+  id uuid primary key default gen_random_uuid(),
+  kind text not null check (kind in ('item','catalog','list','template')),
+  data jsonb not null,
+  label text not null default '',
+  deleted_at timestamptz not null default now(),
+  deleted_by text
+);
+create index shopping_trash_deleted_idx on public.shopping_trash(deleted_at desc);
+alter table public.shopping_trash enable row level security;
+create policy "allowed users all shopping_trash" on public.shopping_trash for all to authenticated using (public.is_allowed_user()) with check (public.is_allowed_user());
+
+create or replace function public.shopping_to_trash()
+returns trigger language plpgsql security invoker set search_path = public as $$
+begin
+  if TG_ARGV[0] = 'item' then
+    if (to_jsonb(OLD)->>'checked')::boolean then return OLD; end if; -- ryddet fra kurven = købt
+  end if;
+  insert into shopping_trash(kind, data, label, deleted_by)
+  values (TG_ARGV[0], to_jsonb(OLD), coalesce(to_jsonb(OLD)->>'name', ''), public.my_display_name());
+  return OLD;
+end $$;
+create trigger shopping_items_trash after delete on public.shopping_items for each row execute function public.shopping_to_trash('item');
+create trigger shopping_catalog_trash after delete on public.shopping_catalog for each row execute function public.shopping_to_trash('catalog');
+create trigger shopping_lists_trash after delete on public.shopping_lists for each row execute function public.shopping_to_trash('list');
+create trigger shopping_templates_trash after delete on public.shopping_templates for each row execute function public.shopping_to_trash('template');
+
+-- shopping_restore(trash_id uuid): se migration "indkob_trash" (genskaber også en listes varer)
+
+create extension if not exists pg_cron;
+select cron.schedule('indkob-trash-purge', '17 3 * * *', $$delete from public.shopping_trash where deleted_at < now() - interval '15 days'$$);

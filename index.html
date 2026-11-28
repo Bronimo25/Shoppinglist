@@ -334,7 +334,7 @@ const KEYWORDS = {
   'Kød & fisk':'kød hakket hakkekød oksekød svinekød kylling kyllingebryst kyllingelår kalkun bøf mørbrad flæsk bacon pølser pølse frikadeller medister kotelet koteletter steg skinke laks torsk rejer tun fisk fiskefrikadeller sild makrel lam lammekød fars kebab'.split(' '),
   'Pålæg':'pålæg spegepølse rullepølse leverpostej postej hamburgerryg salami kalkunbryst hummus makrelsalat hønsesalat tunsalat'.split(' '),
   'Frost':'frost frossen frosne is isvafler pizza pommes fritter fiskepinde'.split(' '),
-  'Kolonial':'pasta spaghetti makaroni lasagneplader nudler ris havregryn müsli mysli cornflakes morgenmadsprodukt dåse passata tomatpuré bouillon fond olie olivenolie rapsolie eddike ketchup sennep mayonnaise remoulade dressing marmelade syltetøj nutella honning peanutbutter jordnøddesmør hakkede_tomater flåede_tomater kikærter linser kokosmælk soja sojasauce pesto tacosauce salsa tacokrydderi majs oliven nødder mandler rosiner'.split(' '),
+  'Kolonial':'pasta spaghetti makaroni lasagneplader nudler ris havregryn müsli mysli cornflakes morgenmadsprodukt dåse passata tomatpuré bouillon fond olie olivenolie rapsolie eddike ketchup sennep mayonnaise remoulade dressing marmelade syltetøj nutella honning peanutbutter jordnøddesmør hakkede_tomater hakket_tomater flåede_tomater dåsetomater kikærter linser kokosmælk soja sojasauce pesto tacosauce salsa tacokrydderi majs oliven nødder mandler rosiner'.split(' '),
   'Bagning & krydderier':'mel hvedemel sukker flormelis rørsukker gær bagepulver natron vaniljesukker kakao salt peber karry paprika kanel krydderi krydderier oregano timian spidskommen chokoladeknapper'.split(' '),
   'Snacks & slik':'chips slik chokolade popcorn snacks lakrids vingummi kiks småkager saltstænger peanuts'.split(' '),
   'Drikkevarer':'kaffe te juice saft sodavand cola vand danskvand mineralvand øl vin rødvin hvidvin smoothie energidrik kakaopulver'.split(' '),
@@ -1342,6 +1342,7 @@ function openMenu(){
       <button data-theme-set="dark" class="${theme === 'dark' ? 'on' : ''}">Mørk</button>
     </div>
     <div class="menu-list">
+      <button class="menu-item" data-m="trash"><span class="e">🗑</span><span class="t">Papirkurv<small>Genskab slettede varer og lister (15 dage)</small></span></button>
       <button class="menu-item" data-m="help"><span class="e">💡</span><span class="t">Tips & genveje</span></button>
       <button class="menu-item" data-m="logout"><span class="e">🚪</span><span class="t">Log ud<small>${esc(state.me || '')}</small></span></button>
     </div>
@@ -1358,6 +1359,7 @@ function openMenu(){
       if(m === 'reorder-lists') openReorderLists();
       if(m === 'cat-order') openCategories();
       if(m === 'help') openHelp();
+      if(m === 'trash') openTrash();
       if(m === 'logout') sb.auth.signOut().then(() => { localStorage.removeItem('indkob-cache'); location.reload(); });
     }));
   });
@@ -1519,6 +1521,100 @@ function openTemplateEditor(t){
   });
 }
 
+function openCatalogNew(prefill){
+  const p = parseEntry(prefill || '');
+  let cat = p.name ? guessCategory(p.name) : fallbackCategory();
+  openSheet('Ny fast vare', `
+    <div class="field"><label for="nfName">Vare</label><input id="nfName" value="${esc(p.name)}" placeholder="fx Havregryn, Kaffebønner" autocapitalize="sentences"></div>
+    <div class="field"><label for="nfQty">Standard antal (valgfri)</label><input id="nfQty" value="${esc(p.qty)}" placeholder="fx 1 kg, 2 stk"></div>
+    <label class="toggle-row"><span>⭐ Favorit — vis altid som hurtigt forslag</span><span class="switch"><input type="checkbox" id="nfFav"><span></span></span></label>
+    <div class="field"><label>Kategori</label><div id="nfCat">${catPickerHTML(cat)}</div></div>
+    <label class="toggle-row"><span>Læg også på ${esc(currentList().name)} nu</span><span class="switch"><input type="checkbox" id="nfAdd"><span></span></span></label>
+    <div class="btns"><button class="btn secondary" id="nfBack" type="button">‹ Tilbage</button><button class="btn" id="nfSave" type="button">Gem</button></div>
+  `, body => {
+    let catTouched = false;
+    wireCatPicker($('nfCat'), () => cat, name => { cat = name; catTouched = true; });
+    $('nfName').addEventListener('input', () => {
+      if(catTouched) return;
+      const g = guessCategory($('nfName').value || '');
+      if(g !== cat){ cat = g; $('nfCat').innerHTML = catPickerHTML(cat); }
+    });
+    $('nfBack').addEventListener('click', openCatalog);
+    $('nfSave').addEventListener('click', () => {
+      const name = capitalize($('nfName').value);
+      if(!name){ $('nfName').focus(); return; }
+      const k = keyOf(name);
+      const prev = state.catalog[k];
+      const row = {name_key: k, name, category: cat, last_qty: $('nfQty').value.trim(), last_price: prev ? prev.last_price : null,
+        use_count: prev ? prev.use_count : 0, favorite: $('nfFav').checked || (prev ? prev.favorite : false), last_used: nowIso()};
+      state.catalog[k] = row;
+      enqueue({kind:'upsert', table:'shopping_catalog', row});
+      if($('nfAdd').checked) addItem({name, qty: row.last_qty, category: cat});
+      saveCache(); render();
+      showToast(prev ? `${name} opdateret` : `${name} er nu en fast vare`);
+      openCatalog();
+    });
+    if(!p.name) setTimeout(() => $('nfName').focus(), 280);
+  });
+}
+
+/* ---------- Papirkurv: slettede varer, faste varer, lister og skabeloner gemmes i 15 dage ---------- */
+const TRASH_DAYS = 15;
+function ago(iso){
+  const d = Math.floor((Date.now() - new Date(iso)) / 86400000);
+  return d <= 0 ? 'i dag' : d === 1 ? 'i går' : `for ${d} dage siden`;
+}
+async function openTrash(){
+  openSheet('Papirkurv', '<p class="muted" style="margin-top:0;">Henter…</p>');
+  await flush();
+  const since = new Date(Date.now() - TRASH_DAYS * 86400000).toISOString();
+  const { data, error } = await sb.from('shopping_trash').select('*').gte('deleted_at', since).order('deleted_at', {ascending: false});
+  if(error){ $('sheetBody').innerHTML = '<p class="muted">Kunne ikke hente papirkurven — er du online?</p>'; return; }
+  // Skjul det der allerede er genskabt (fx via "Fortryd"), og varer der hører til en slettet liste
+  const exists = r => r.kind === 'catalog' ? !!state.catalog[r.data.name_key]
+    : r.kind === 'item' ? state.items.some(i => i.id === r.data.id)
+    : r.kind === 'list' ? state.lists.some(l => l.id === r.data.id)
+    : state.templates.some(t => t.id === r.data.id);
+  const lists = data.filter(r => r.kind === 'list');
+  const partOfList = r => r.kind === 'item' && lists.some(l => l.data.id === r.data.list_id && l.deleted_at === r.deleted_at);
+  // Kun nyeste udgave af hver ting (samme vare kan være slettet flere gange)
+  const seen = new Set();
+  const rows = data.filter(r => {
+    if(exists(r) || partOfList(r)) return false;
+    const id = r.kind + ':' + (r.kind === 'catalog' ? r.data.name_key : r.data.id);
+    if(seen.has(id)) return false; seen.add(id); return true;
+  });
+  const groups = [['list','Lister'],['item','Varer på lister'],['catalog','Faste varer'],['template','Skabeloner & retter']];
+  const icon = r => r.kind === 'list' ? (r.data.icon || '🛒') : r.kind === 'template' ? (r.data.icon || '📋') : catEmoji(r.data.category);
+  const detail = r => {
+    if(r.kind === 'list'){ const n = data.filter(x => x.kind === 'item' && x.data.list_id === r.data.id && x.deleted_at === r.deleted_at).length; return `${n} ${n === 1 ? 'vare' : 'varer'} · `; }
+    if(r.kind === 'item'){ const l = state.lists.find(x => x.id === r.data.list_id); return `${l ? l.icon + ' ' + esc(l.name) : 'slettet liste'}${r.data.qty ? ' · ' + esc(r.data.qty) : ''} · `; }
+    if(r.kind === 'template') return `${(r.data.items||[]).length} varer · `;
+    return '';
+  };
+  const left = r => Math.max(0, TRASH_DAYS - Math.floor((Date.now() - new Date(r.deleted_at)) / 86400000));
+  let html = `<p class="muted" style="margin-top:0;">Det I sletter gemmes her i ${TRASH_DAYS} dage, så kan det genskabes. Varer der ryddes fra kurven (købt) kommer ikke herind.</p>`;
+  if(!rows.length) html += '<div class="menu-list"><div class="menu-item"><span class="t muted">Papirkurven er tom.</span></div></div>';
+  for(const [kind, title] of groups){
+    const g = rows.filter(r => r.kind === kind);
+    if(!g.length) continue;
+    html += `<div class="section-label">${title}</div><div class="menu-list">${g.map(r => `<div class="menu-item">
+      <span class="e">${esc(icon(r))}</span>
+      <span class="t">${esc(r.label)}<small>${detail(r)}slettet ${ago(r.deleted_at)}${r.deleted_by ? ' af ' + esc(r.deleted_by) : ''} · ${left(r)} dage tilbage</small></span>
+      <button class="btn small" data-restore="${r.id}" type="button">Genskab</button></div>`).join('')}</div>`;
+  }
+  $('sheetBody').innerHTML = html;
+  $('sheetBody').querySelectorAll('[data-restore]').forEach(b => b.addEventListener('click', async () => {
+    b.disabled = true; b.textContent = '…';
+    const { data: res, error } = await sb.rpc('shopping_restore', {trash_id: b.dataset.restore});
+    if(error || res !== 'ok'){ showToast('Kunne ikke genskabe: ' + (error ? error.message : res)); b.disabled = false; b.textContent = 'Genskab'; return; }
+    const label = b.closest('.menu-item').querySelector('.t').firstChild.textContent;
+    await refreshFromServer();
+    showToast(`${label} er genskabt`);
+    openTrash();
+  }));
+}
+
 function openCatalog(){
   const list = currentList();
   let filter = '';
@@ -1536,9 +1632,11 @@ function openCatalog(){
   };
   openSheet('Faste varer', `
     <p class="muted" style="margin-top:0;">⭐ Favoritter vises altid øverst som hurtige forslag. Tryk på navnet for at skifte kategori. Tryk ＋ for at lægge på <b>${esc(list.name)}</b>.</p>
+    <div class="btns" style="margin:0 0 .8rem;"><button class="btn" id="cNew" type="button">＋ Ny fast vare</button></div>
     <input class="search" id="cSearch" type="search" placeholder="Søg…">
     <div class="menu-list" id="cList">${draw()}</div>
   `, body => {
+    $('cNew').addEventListener('click', () => openCatalogNew($('cSearch').value));
     $('cSearch').addEventListener('input', e => { filter = keyOf(e.target.value); $('cList').innerHTML = draw(); });
     $('cList').addEventListener('click', e => {
       const row = e.target.closest('[data-k]'); if(!row) return;
@@ -1546,7 +1644,14 @@ function openCatalog(){
       if(e.target.closest('[data-cprice]')){ openPriceSheet(c.name, {qty: c.last_qty}); return; }
       if(e.target.closest('[data-ccat]')){ openCatalogCategory(c.name_key); return; }
       if(e.target.closest('[data-fav]')){ c.favorite = !c.favorite; enqueue({kind:'upsert', table:'shopping_catalog', row: {...c}}); saveCache(); $('cList').innerHTML = draw(); render(); }
-      else if(e.target.closest('[data-cdel]')){ delete state.catalog[c.name_key]; enqueue({kind:'delete', table:'shopping_catalog', id: c.name_key}); saveCache(); $('cList').innerHTML = draw(); render(); }
+      else if(e.target.closest('[data-cdel]')){
+        const copy = {...c};
+        delete state.catalog[c.name_key]; enqueue({kind:'delete', table:'shopping_catalog', id: c.name_key}); saveCache(); $('cList').innerHTML = draw(); render();
+        showToast(`${c.name} fjernet fra faste varer`, 'Fortryd', () => {
+          state.catalog[copy.name_key] = copy; enqueue({kind:'upsert', table:'shopping_catalog', row: copy}); saveCache(); render();
+          if($('cList')) $('cList').innerHTML = draw();
+        });
+      }
       else if(e.target.closest('[data-cadd]')){ addItem({name: c.name, qty: c.last_qty || '', category: c.category}); showToast(`${c.name} tilføjet til ${list.name}`); }
     });
   });
