@@ -176,6 +176,7 @@
   .switch input:checked + span{background:var(--accent);}
   .switch input:checked + span::after{transform:translateX(20px);}
   .btns{display:flex;gap:.6rem;margin-top:.4rem;}
+  .sticky-btns{position:sticky;bottom:calc(-1.2rem - env(safe-area-inset-bottom));z-index:2;background:var(--bg);margin:0 -1.1rem calc(-1.2rem - env(safe-area-inset-bottom));padding:.7rem 1.1rem calc(.7rem + env(safe-area-inset-bottom));border-top:1px solid var(--line);}
   .btn{flex:1;height:50px;border-radius:14px;border:none;background:var(--accent);color:#fff;font-weight:600;font-size:1rem;}
   .btn:active{background:var(--accent-hover);}
   .btn.secondary{background:var(--bg-alt);color:var(--ink);border:1.5px solid var(--line);}
@@ -1832,7 +1833,7 @@ function openFavorites(){
     return html + '</div>';
   };
   openSheet(`⭐ Favoritter → ${list.name}`, `<div id="favList">${draw()}</div>
-    <div class="btns"><button class="btn secondary" id="favAll" type="button">Alle faste varer ›</button><button class="btn" id="favDone" type="button">Færdig</button></div>`, body => {
+    <div class="btns sticky-btns"><button class="btn secondary" id="favAll" type="button">Alle faste varer ›</button><button class="btn" id="favDone" type="button">Færdig</button></div>`, body => {
     $('favList').addEventListener('click', e => {
       const r = e.target.closest('[data-fk]'); if(!r) return;
       const c = state.catalog[r.dataset.fk]; if(!c) return;
