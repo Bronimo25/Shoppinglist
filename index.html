@@ -212,6 +212,14 @@
   .search{width:100%;height:44px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg-alt);padding:0 .9rem;font-size:16px;outline:none;margin-bottom:.8rem;}
   .icon-pick{display:flex;flex-wrap:wrap;gap:.35rem;}
   .icon-pick button{width:44px;height:44px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg-alt);font-size:1.3rem;}
+  .emoji-picker{border:1.5px solid var(--line);border-radius:14px;background:var(--bg-alt);overflow:hidden;}
+  .emoji-top{display:flex;align-items:center;gap:.6rem;padding:.5rem .6rem;border-bottom:1px solid var(--line);}
+  .emoji-current{width:44px;height:44px;border-radius:12px;background:var(--accent-soft);display:grid;place-items:center;font-size:1.5rem;flex:none;}
+  .emoji-own{flex:1;min-width:0;height:40px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);padding:0 .7rem;font-size:16px;outline:none;}
+  .emoji-own:focus{border-color:var(--accent);}
+  .emoji-scroll{max-height:260px;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:.2rem .6rem .7rem;}
+  .emoji-label{font-size:.7rem;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);margin:.6rem 0 .35rem;}
+  .emoji-scroll .icon-pick button{width:42px;height:42px;font-size:1.35rem;border-color:transparent;background:none;}
   .icon-pick button.sel{border-color:var(--accent);background:var(--accent-soft);}
   .muted{color:var(--muted);font-size:.86rem;line-height:1.45;}
   .sub .best{color:var(--positive);}
@@ -346,7 +354,48 @@ const CATEGORIES = [
 ];
 const DEFAULT_EMOJI = Object.fromEntries(CATEGORIES.map(c => [c.name, c.e]));
 const catEmoji = name => (state.categories.find(c => c.name === name) || {}).emoji || DEFAULT_EMOJI[name] || '📦';
-const CAT_EMOJI_CHOICES = ['🥕','🍎','🥖','🥛','🧀','🥚','🥩','🐟','🥓','❄️','🧊','🥫','🍝','🧂','🍫','🍿','🥤','☕','🍷','🍺','🧻','🧽','🧴','🪥','🍼','🐾','🔨','💊','🌱','🎉','🎄','🏠','🧺','📦'];
+// Ikoner til kategorier, lister og skabeloner — grupperet. Mellemrums-adskilt for at holde sammensatte emoji hele.
+const EMOJI_GROUPS = [
+  ['Frugt & grønt', '🍎 🍏 🍐 🍊 🍋 🍋‍🟩 🍌 🍉 🍇 🍓 🫐 🍈 🍒 🍑 🥭 🍍 🥥 🥝 🍅 🍆 🥑 🥦 🥬 🥒 🌶️ 🫑 🌽 🥕 🫒 🧄 🧅 🥔 🍠 🫚 🫛 🫘 🍄 🍄‍🟫 🥜 🌰 🌱 🌿 🍀'],
+  ['Brød & bagværk', '🍞 🥐 🥖 🫓 🥨 🥯 🥞 🧇 🍪 🎂 🍰 🧁 🥧 🍩 🥮'],
+  ['Mejeri & køl', '🥛 🧀 🧈 🥚 🍳 🍦 🍨 🍧 🫙 🥣 🧊'],
+  ['Kød & fisk', '🥩 🍗 🍖 🥓 🌭 🍔 🐟 🐠 🦐 🦞 🦀 🦑 🐙 🦪 🍤 🐷 🐮 🐔 🦃'],
+  ['Retter & kolonial', '🍕 🌮 🌯 🥙 🧆 🥪 🍝 🍜 🍲 🍛 🍣 🍱 🥟 🥗 🥘 🫕 🍚 🍙 🥫 🧂 🍯 🥄 🍴'],
+  ['Snacks & drikke', '🍫 🍬 🍭 🍿 🧃 🥤 🧋 ☕ 🍵 🍺 🍻 🍷 🥂 🍾 🥃 🍹 🧉 💧'],
+  ['Hjem & rengøring', '🧻 🧼 🧽 🧴 🧺 🧹 🪣 🫧 🗑️ 🕯️ 💡 🔋 🛏️ 🛋️ 🪴 🧯 🧦 👕 🧤'],
+  ['Pleje & sundhed', '🪥 🪒 💊 🩹 🌡️ 💄 💅 🧷 🩲 👓'],
+  ['Baby & børn', '👶 🍼 🧸 🎈 🖍️ ✏️ 📚 🎒'],
+  ['Dyr', '🐾 🐶 🐱 🐰 🐦 🐠 🐴'],
+  ['Byg & have', '🔨 🪛 🔧 🪚 🧰 🔩 🪜 🎨 🖌️ 🌻 🌷 ⛏️ 🧱'],
+  ['Steder & lejligheder', '🛒 🛍️ 🏠 🏪 🏬 🎉 🎄 🎃 🐣 🎁 🏕️ ⛵ 🚗 ✈️ 🏖️ ⛷️ ⚽ 🎓 💼 📦 📋 🗓️ ❤️ ⭐ 🔥 ❄️ ☀️ 🌙 🏷️ 💰'],
+].map(([label, str]) => [label, str.split(' ')]);
+// Gruppevælger med eget ikon. first = gruppenavne der skal stå øverst (fx steder for lister)
+function emojiPickerHTML(id, selected, first = []){
+  const rank = g => { const i = first.indexOf(g[0]); return i < 0 ? 99 : i; };
+  const groups = [...EMOJI_GROUPS].sort((a,b) => rank(a) - rank(b));
+  const known = EMOJI_GROUPS.some(([, es]) => es.includes(selected));
+  return `<div class="emoji-picker" id="${id}">
+    <div class="emoji-top"><span class="emoji-current" data-cur>${esc(selected || '📦')}</span>
+      <input class="emoji-own" maxlength="8" placeholder="Eller skriv dit eget emoji" value="${known ? '' : esc(selected || '')}"></div>
+    <div class="emoji-scroll">${groups.map(([label, es]) => `<div class="emoji-label">${esc(label)}</div>
+      <div class="icon-pick">${es.map(e => `<button type="button" data-emo="${e}" class="${e === selected ? 'sel' : ''}">${e}</button>`).join('')}</div>`).join('')}</div>
+  </div>`;
+}
+function wireEmojiPicker(id, onPick){
+  const root = $(id);
+  const set = e => { root.querySelector('[data-cur]').textContent = e; onPick(e); };
+  root.addEventListener('click', ev => {
+    const b = ev.target.closest('[data-emo]'); if(!b) return;
+    root.querySelectorAll('[data-emo]').forEach(x => x.classList.toggle('sel', x === b));
+    root.querySelector('.emoji-own').value = '';
+    set(b.dataset.emo);
+  });
+  root.querySelector('.emoji-own').addEventListener('input', ev => {
+    const v = ev.target.value.trim(); if(!v) return;
+    root.querySelectorAll('[data-emo]').forEach(x => x.classList.remove('sel'));
+    set(v);
+  });
+}
 
 // Nøgleord → kategori. Brugerens egne valg huskes i shopping_catalog og vinder altid over disse.
 const KEYWORDS = {
@@ -372,7 +421,6 @@ const KEYWORD_LIST = Object.entries(KEYWORDS)
   .sort((a,b) => b[0].length - a[0].length);
 
 const UNITS = 'stk|x|kg|g|gr|l|dl|cl|ml|pk|pakke|pakker|bakke|bakker|ds|dåse|dåser|fl|flaske|flasker|pose|poser|bundt|glas|rl|rulle|ruller|brev|net|bdt|ps|kasse|kasser|sæt|tube|tuber|boks|bøtte|bøtter';
-const LIST_ICONS = ['🛒','🏠','🔨','🎉','🎄','🌮','🍕','🥗','🧺','🌱','🐾','💊','🎁','🏕️','⛵','👶'];
 
 /* =========================================================
    Hjælpere
@@ -1235,15 +1283,13 @@ function openCategoryEdit(id){
   const n = c ? Object.values(state.catalog).filter(x => x.category === c.name).length + state.items.filter(x => x.category === c.name).length : 0;
   openSheet(c ? 'Rediger kategori' : 'Ny kategori', `
     <div class="field"><label for="cgName">Navn</label><input id="cgName" value="${c ? esc(c.name) : ''}" placeholder="fx Frugt til madpakker, Netto-varer" autocapitalize="sentences"></div>
-    <div class="field"><label>Ikon</label><div class="icon-pick" id="cgEmoji">${CAT_EMOJI_CHOICES.map(e => `<button type="button" data-emo="${e}" class="${e === emoji ? 'sel' : ''}">${e}</button>`).join('')}
-      <input id="cgEmojiOwn" maxlength="4" placeholder="egen" style="width:64px;height:44px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg-alt);text-align:center;font-size:1.2rem;" value="${CAT_EMOJI_CHOICES.includes(emoji) ? '' : esc(emoji)}"></div></div>
+    <div class="field"><label>Ikon</label>${emojiPickerHTML('cgEmoji', emoji)}</div>
     <div class="btns"><button class="btn" id="cgSave" type="button">${c ? 'Gem' : 'Opret kategori'}</button></div>
     ${c ? `<div class="section-label">Slet kategori</div>
       <div class="field"><label for="cgMove">Flyt ${n} ${n === 1 ? 'vare' : 'varer'} til</label><select id="cgMove">${others.map(o => `<option${o === fallbackCategory() ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select></div>
       <div class="btns"><button class="btn danger" id="cgDelete" type="button" ${others.length ? '' : 'disabled'}>Slet "${esc(c.name)}"</button></div>` : ''}
   `, body => {
-    $('cgEmoji').addEventListener('click', e => { const b = e.target.closest('[data-emo]'); if(!b) return; emoji = b.dataset.emo; $('cgEmojiOwn').value = ''; $('cgEmoji').querySelectorAll('[data-emo]').forEach(x => x.classList.toggle('sel', x === b)); });
-    $('cgEmojiOwn').addEventListener('input', e => { if(e.target.value.trim()){ emoji = e.target.value.trim(); $('cgEmoji').querySelectorAll('[data-emo]').forEach(x => x.classList.remove('sel')); } });
+    wireEmojiPicker('cgEmoji', e => { emoji = e; });
     $('cgSave').addEventListener('click', async () => {
       const name = capitalize($('cgName').value);
       if(!name){ $('cgName').focus(); return; }
@@ -1322,10 +1368,10 @@ function openListSheet(listId){
   let icon = l ? l.icon : '🛒';
   openSheet(l ? 'Rediger liste' : 'Ny liste', `
     <div class="field"><label for="lName">Navn</label><input id="lName" value="${l ? esc(l.name) : ''}" placeholder="fx Netto, Fest lørdag, Byggemarked" autocapitalize="sentences"></div>
-    <div class="field"><label>Ikon</label><div class="icon-pick">${LIST_ICONS.map(i => `<button type="button" data-icon="${i}" class="${i === icon ? 'sel' : ''}">${i}</button>`).join('')}</div></div>
+    <div class="field"><label>Ikon</label>${emojiPickerHTML('lIcon', icon, ['Steder & lejligheder', 'Byg & have'])}</div>
     <div class="btns">${l && state.lists.length > 1 ? '<button class="btn danger" id="lDelete" type="button">Slet liste</button>' : ''}<button class="btn" id="lSave" type="button">${l ? 'Gem' : 'Opret liste'}</button></div>
   `, body => {
-    body.querySelectorAll('[data-icon]').forEach(b => b.addEventListener('click', () => { icon = b.dataset.icon; body.querySelectorAll('[data-icon]').forEach(x => x.classList.toggle('sel', x === b)); }));
+    wireEmojiPicker('lIcon', e => { icon = e; });
     const save = () => {
       const name = capitalize($('lName').value); if(!name){ $('lName').focus(); return; }
       if(l){ Object.assign(l, {name, icon}); enqueue({kind:'upsert', table:'shopping_lists', row: {...l}}); saveCache(); render(); }
@@ -1393,7 +1439,6 @@ function openMenu(){
 }
 $('menuBtn').addEventListener('click', openMenu);
 
-const TPL_ICONS = ['📋','🍝','🌮','🍕','🍔','🥗','🍲','🥘','🍛','🍣','🥞','🥣','🍰','🎂','🎉','🎄','🧺','🏕️','👶','🐾'];
 
 function openTemplates(){
   const list = currentList();
@@ -1485,7 +1530,7 @@ function openTemplateEditor(t){
   };
   openSheet(t ? 'Rediger skabelon' : 'Ny skabelon / ret', `
     <div class="field"><label for="tName">Navn</label><input id="tName" value="${t ? esc(t.name) : ''}" placeholder="fx Lasagne, Taco-fredag, Madpakker" autocapitalize="sentences"></div>
-    <div class="field"><label>Ikon</label><div class="icon-pick" id="tIcon">${TPL_ICONS.map(e => `<button type="button" data-ic="${e}" class="${e === icon ? 'sel' : ''}">${e}</button>`).join('')}</div></div>
+    <div class="field"><label>Ikon</label>${emojiPickerHTML('tIcon', icon, ['Retter & kolonial', 'Steder & lejligheder'])}</div>
     <div class="section-label">I retten (<span id="tCount">${sel.length}</span>)</div>
     <div class="menu-list" id="tSel">${selHTML()}</div>
     <div class="section-label">Vælg fra faste varer</div>
@@ -1504,7 +1549,7 @@ function openTemplateEditor(t){
       else { const c = state.catalog[key]; sel.push({name: c.name, qty: c.last_qty || '', category: c.category}); }
       refresh();
     };
-    $('tIcon').addEventListener('click', e => { const b = e.target.closest('[data-ic]'); if(!b) return; icon = b.dataset.ic; $('tIcon').querySelectorAll('[data-ic]').forEach(x => x.classList.toggle('sel', x === b)); });
+    wireEmojiPicker('tIcon', e => { icon = e; });
     $('tSearch').addEventListener('input', e => { q = keyOf(e.target.value); $('tPick').innerHTML = pickHTML(); });
     $('tSearch').addEventListener('keydown', e => {
       if(e.key !== 'Enter') return; e.preventDefault();
