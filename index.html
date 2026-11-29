@@ -135,12 +135,19 @@
   .add-btn{width:50px;height:50px;border-radius:14px;border:none;background:var(--accent);color:#fff;display:grid;place-items:center;flex:none;}
   .add-btn:active{background:var(--accent-hover);transform:scale(.96);}
   .add-btn svg{width:22px;height:22px;stroke:#fff;stroke-width:2.6;fill:none;stroke-linecap:round;}
-  .suggest{display:flex;gap:.4rem;overflow-x:auto;padding:0 0 .55rem;scrollbar-width:none;}
-  .suggest::-webkit-scrollbar{display:none;}
+  .suggest{display:flex;flex-direction:column;max-height:min(42vh, 330px);overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;margin:0 0 .5rem;background:var(--bg-alt);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);}
   .suggest:empty{display:none;}
-  .sugg{flex:none;border:1px solid var(--line);background:var(--bg-alt);border-radius:999px;padding:.45rem .8rem;font-size:.88rem;white-space:nowrap;display:flex;gap:.35rem;align-items:center;}
-  .sugg .cat-emoji{font-size:.9rem;}
-  .sugg.new{border-color:var(--accent);color:var(--accent-hover);font-weight:600;}
+  .sugg{flex:none;border:none;border-top:1px solid var(--line);background:none;padding:.55rem .8rem;font-size:.95rem;display:flex;gap:.55rem;align-items:center;text-align:left;min-height:44px;}
+  .sugg:first-child{border-top:none;}
+  .sugg:active{background:var(--accent-soft);}
+  .sugg .cat-emoji{font-size:1rem;width:1.3rem;text-align:center;flex:none;}
+  .sugg .sn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .sugg .sc{flex:none;font-size:.72rem;color:var(--muted);}
+  .sugg .on{flex:none;font-size:.72rem;font-weight:600;color:var(--positive);}
+  .sugg.new{color:var(--accent-hover);font-weight:600;}
+  .sugg.new .plus{color:var(--accent);font-weight:700;width:1.3rem;text-align:center;flex:none;}
+  .fav-btn{width:50px;height:50px;border-radius:14px;border:1.5px solid var(--line);background:var(--bg-alt);font-size:1.3rem;flex:none;display:grid;place-items:center;}
+  .fav-btn:active{transform:scale(.96);}
   .hint{font-size:.74rem;color:var(--muted);padding:.4rem .3rem 0;text-align:center;}
 
   /* ---------- Sheet ---------- */
@@ -294,6 +301,7 @@
     <div class="addbar-inner">
       <div class="suggest" id="suggest"></div>
       <form class="add-row" id="addForm" autocomplete="off">
+        <button class="fav-btn" id="favBtn" type="button" aria-label="Favoritter">⭐</button>
         <input class="add-input" id="addInput" type="text" placeholder="Tilføj vare… fx 2 l mælk" enterkeyhint="done" autocapitalize="sentences" aria-label="Tilføj vare">
         <button class="add-btn" type="submit" aria-label="Tilføj"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
       </form>
@@ -988,13 +996,15 @@ function renderSuggestions(){
   const onList = new Set(listItems(currentList().id).filter(i => !i.checked).map(i => keyOf(i.name)));
   const matches = Object.values(state.catalog)
     .map(c => ({c, s: c.name_key === q ? 0 : c.name_key.startsWith(q) ? 1 : c.name_key.split(' ').some(w => w.startsWith(q)) ? 2 : c.name_key.includes(q) ? 3 : 9}))
-    .filter(x => x.s < 9 && x.c.name_key !== q)
+    .filter(x => x.s < 9)
     .sort((a,b) => (a.s - b.s) || (b.c.favorite - a.c.favorite) || (b.c.use_count - a.c.use_count))
-    .slice(0, 8);
+    .slice(0, 40);
   const cat = guessCategory(p.name);
-  let html = `<button class="sugg new" data-sugg-new type="button"><span class="cat-emoji">${catEmoji(cat)}</span>${esc(p.name)}${p.qty ? ' · ' + esc(p.qty) : ''}</button>`;
-  html += matches.map(({c}) => `<button class="sugg" data-sugg="${esc(c.name_key)}" type="button"><span class="cat-emoji">${catEmoji(c.category)}</span>${esc(c.name)}${onList.has(c.name_key) ? ' ✓' : ''}</button>`).join('');
+  // Faste varer der matcher (rul lodret), og nederst "tilføj som ny"
+  let html = matches.map(({c}) => `<button class="sugg" data-sugg="${esc(c.name_key)}" type="button"><span class="cat-emoji">${catEmoji(c.category)}</span><span class="sn">${c.favorite ? '⭐ ' : ''}${esc(c.name)}</span>${onList.has(c.name_key) ? '<span class="on">✓ på listen</span>' : `<span class="sc">${esc(c.category)}</span>`}</button>`).join('');
+  if(!state.catalog[q]) html += `<button class="sugg new" data-sugg-new type="button"><span class="plus">＋</span><span class="sn">Tilføj "${esc(p.name)}"${p.qty ? ' · ' + esc(p.qty) : ''}</span><span class="sc">${catEmoji(cat)} ${esc(cat)}</span></button>`;
   box.innerHTML = html;
+  box.scrollTop = 0;
 }
 addInput.addEventListener('input', renderSuggestions);
 $('addForm').addEventListener('submit', e => {
@@ -1755,26 +1765,72 @@ async function openTrash(){
   }));
 }
 
+// Favoritter: hurtigt at sætte flueben ved det man plejer at købe (⭐-knappen ved tilføj-feltet)
+function openFavorites(){
+  const list = currentList();
+  const onList = () => new Set(listItems(list.id).filter(i => !i.checked).map(i => keyOf(i.name)));
+  const draw = () => {
+    const on = onList();
+    let favs = Object.values(state.catalog).filter(c => c.favorite);
+    const usingFrequent = !favs.length;
+    if(usingFrequent) favs = Object.values(state.catalog).sort((a,b) => b.use_count - a.use_count).slice(0, 20);
+    const order = categoryOrder();
+    favs.sort((a,b) => (order.indexOf(a.category) - order.indexOf(b.category)) || a.name.localeCompare(b.name, 'da'));
+    let html = usingFrequent ? '<p class="muted" style="margin-top:0;">Ingen favoritter endnu — her er det I oftest køber. Marker favoritter med ☆ under Faste varer.</p>' : '';
+    html += '<div class="menu-list pick-list">';
+    let last = null;
+    for(const c of favs){
+      if(c.category !== last){ html += `<div class="pick-head">${catEmoji(c.category)} ${esc(c.category)}</div>`; last = c.category; }
+      const is = on.has(c.name_key);
+      html += `<button type="button" class="menu-item pick-row${is ? ' picked' : ''}" data-fk="${esc(c.name_key)}"><span class="pick-box">${is ? '✓' : ''}</span><span class="t">${esc(c.name)}</span>${c.last_qty ? `<span class="r">${esc(c.last_qty)}</span>` : ''}</button>`;
+    }
+    return html + '</div>';
+  };
+  openSheet(`⭐ Favoritter → ${list.name}`, `<div id="favList">${draw()}</div>
+    <div class="btns"><button class="btn secondary" id="favAll" type="button">Alle faste varer ›</button><button class="btn" id="favDone" type="button">Færdig</button></div>`, body => {
+    $('favList').addEventListener('click', e => {
+      const r = e.target.closest('[data-fk]'); if(!r) return;
+      const c = state.catalog[r.dataset.fk]; if(!c) return;
+      const existing = state.items.find(i => i.list_id === list.id && !i.checked && keyOf(i.name) === c.name_key);
+      if(existing) deleteItem(existing.id, true);
+      else addItem({name: c.name, qty: c.last_qty || '', category: c.category});
+      const y = $('sheetBody').scrollTop; $('favList').innerHTML = draw(); $('sheetBody').scrollTop = y;
+    });
+    $('favAll').addEventListener('click', openCatalog);
+    $('favDone').addEventListener('click', closeSheet);
+  });
+}
+$('favBtn').addEventListener('click', () => { if(state.lists.length) openFavorites(); });
+
 function openCatalog(){
   const list = currentList();
   let filter = '';
   const draw = () => {
-    const rows = Object.values(state.catalog)
-      .filter(c => !filter || c.name_key.includes(filter))
-      .sort((a,b) => (b.favorite - a.favorite) || (b.use_count - a.use_count) || a.name.localeCompare(b.name, 'da'));
-    if(!rows.length) return '<div class="menu-item"><span class="t muted">Ingen varer fundet. Varer du tilføjer bliver husket her automatisk.</span></div>';
-    return rows.map(c => `<div class="menu-item" data-k="${esc(c.name_key)}">
+    const all = Object.values(state.catalog).filter(c => !filter || c.name_key.includes(filter));
+    if(!all.length) return '<div class="menu-item"><span class="t muted">Ingen varer fundet. Varer du tilføjer bliver husket her automatisk.</span></div>';
+    const order = categoryOrder();
+    const byName = (a,b) => a.name.localeCompare(b.name, 'da');
+    const favs = all.filter(c => c.favorite).sort((a,b) => (order.indexOf(a.category) - order.indexOf(b.category)) || byName(a,b));
+    const rest = all.filter(c => !c.favorite).sort((a,b) => (order.indexOf(a.category) - order.indexOf(b.category)) || byName(a,b));
+    let html = '', last = null;
+    if(favs.length) html += '<div class="pick-head">⭐ Favoritter</div>' + favs.map(rowHTML).join('');
+    for(const c of rest){
+      if(c.category !== last){ html += `<div class="pick-head">${catEmoji(c.category)} ${esc(c.category)}</div>`; last = c.category; }
+      html += rowHTML(c);
+    }
+    return html;
+  };
+  const rowHTML = c => `<div class="menu-item" data-k="${esc(c.name_key)}">
         <button class="act${c.favorite ? ' on' : ''}" data-fav type="button" aria-label="Favorit">${c.favorite ? '★' : '☆'}</button>
         <span class="t" data-ccat>${esc(c.name)}<small>${catEmoji(c.category)} ${esc(c.category)} ✎ · købt ${c.use_count}×${bestSummary(c.name_key) ? ' · 🏷 ' + bestSummary(c.name_key) : c.last_price != null ? ' · ' + kr(Number(c.last_price)) : ''}</small></span>
         <button class="act" data-cprice type="button" aria-label="Priser">🏷</button>
         <button class="act" data-cdel type="button" aria-label="Glem vare">🗑</button>
-        <button class="btn small" data-cadd type="button">＋</button></div>`).join('');
-  };
+        <button class="btn small" data-cadd type="button">＋</button></div>`;
   openSheet('Faste varer', `
-    <p class="muted" style="margin-top:0;">⭐ Favoritter vises altid øverst som hurtige forslag. Tryk på navnet for at skifte kategori. Tryk ＋ for at lægge på <b>${esc(list.name)}</b>.</p>
+    <p class="muted" style="margin-top:0;">Sorteret efter kategori med ⭐ favoritter øverst. Favoritter åbnes også med ⭐-knappen ved tilføj-feltet. Tryk på navnet for at skifte kategori. Tryk ＋ for at lægge på <b>${esc(list.name)}</b>.</p>
     <div class="btns" style="margin:0 0 .8rem;"><button class="btn" id="cNew" type="button">＋ Ny fast vare</button></div>
     <input class="search" id="cSearch" type="search" placeholder="Søg…">
-    <div class="menu-list" id="cList">${draw()}</div>
+    <div class="menu-list pick-list" id="cList">${draw()}</div>
   `, body => {
     $('cNew').addEventListener('click', () => openCatalogNew($('cSearch').value));
     $('cSearch').addEventListener('input', e => { filter = keyOf(e.target.value); $('cList').innerHTML = draw(); });
