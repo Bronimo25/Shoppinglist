@@ -46,7 +46,8 @@
   }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
   html,body{margin:0;background:var(--bg);color:var(--ink);font-family:'Inter',system-ui,sans-serif;font-size:16px;}
-  body{min-height:100dvh;overscroll-behavior-y:contain;}
+  html,body{overscroll-behavior-y:none;} /* ingen iOS-elastik på hele siden — træk-for-at-opdatere klarer det */
+  body{min-height:100dvh;}
   button{font:inherit;color:inherit;cursor:pointer;}
   input,select,textarea{font:inherit;color:var(--ink);}
   .hidden{display:none !important;}
@@ -1100,10 +1101,13 @@ $('suggest').addEventListener('click', e => {
 if(window.visualViewport){
   const vv = window.visualViewport;
   const place = () => {
-    const off = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
-    $('addbar').style.transform = off > 40 ? `translateY(${-off}px)` : '';
+    // Kun når tastaturet er åbent (der skrives i et felt nederst) — ellers kan sidens elastik-effekt flytte baren
+    const typing = document.activeElement === addInput;
+    const off = typing ? Math.max(0, window.innerHeight - vv.height - Math.max(0, vv.offsetTop)) : 0;
+    $('addbar').style.transform = off > 80 ? `translateY(${-off}px)` : '';
   };
   vv.addEventListener('resize', place); vv.addEventListener('scroll', place);
+  addInput.addEventListener('blur', () => setTimeout(place, 50));
 }
 
 /* =========================================================
