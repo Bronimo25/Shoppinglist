@@ -1622,14 +1622,27 @@ async function openPush(){
   const st = await pushState().catch(() => ({supported: false}));
   let html = '';
   if(!st.supported){
-    html = isIOS() && !isStandalone()
-      ? `<p class="muted" style="margin-top:0;">På iPhone virker notifikationer kun, når appen er lagt på hjemmeskærmen:</p>
-         <div class="menu-list">
-           <div class="menu-item"><span class="e">1️⃣</span><span class="t">Tryk på <b>Del</b>-knappen i Safari (firkanten med pilen)</span></div>
-           <div class="menu-item"><span class="e">2️⃣</span><span class="t">Vælg <b>Føj til hjemmeskærm</b></span></div>
-           <div class="menu-item"><span class="e">3️⃣</span><span class="t">Åbn Indkøb fra hjemmeskærmen og kom tilbage hertil</span></div>
-         </div><p class="muted">Kræver iOS 16.4 eller nyere.</p>`
-      : '<p class="muted" style="margin-top:0;">Denne browser understøtter desværre ikke notifikationer. Prøv at lægge appen på hjemmeskærmen, eller brug Safari/Chrome.</p>';
+    const ua = navigator.userAgent;
+    const iosVer = (ua.match(/OS (\d+)[_.](\d+)/) || []).slice(1).map(Number);
+    const inApp = (ua.match(/Messenger|Instagram|FBAN|FBAV|Snapchat|LinkedInApp|Line\/|GSA\/|CriOS|FxiOS|EdgiOS|DuckDuckGo|MicroMessenger/) || [])[0];
+    const appName = {FBAN:'Facebook', FBAV:'Facebook', Instagram:'Instagram', Messenger:'Messenger', 'GSA/':'Google-appen', CriOS:'Chrome', FxiOS:'Firefox', EdgiOS:'Edge'}[inApp] || inApp;
+    const steps = `<div class="menu-list">
+           <div class="menu-item"><span class="e">1️⃣</span><span class="t">Åbn <b>${esc(location.host === 'xn--indkb-yua.bronimo.dk' ? 'indkøb.bronimo.dk' : location.host + location.pathname)}</b> i <b>Safari</b></span></div>
+           <div class="menu-item"><span class="e">2️⃣</span><span class="t">Tryk på <b>Del</b>-knappen (firkanten med pilen) → <b>Føj til hjemmeskærm</b></span></div>
+           <div class="menu-item"><span class="e">3️⃣</span><span class="t">Åbn Indkøb fra <b>ikonet på hjemmeskærmen</b> og gå til Menu → Notifikationer</span></div>
+         </div>`;
+    if(isIOS() && iosVer.length && (iosVer[0] < 16 || (iosVer[0] === 16 && iosVer[1] < 4))){
+      html = `<p class="muted" style="margin-top:0;">Din iPhone kører iOS ${iosVer.join('.')}. Notifikationer fra apps på hjemmeskærmen kræver <b>iOS 16.4 eller nyere</b>. Opdater under Indstillinger → Generelt → Softwareopdatering.</p>`;
+    } else if(isIOS() && inApp){
+      html = `<p class="muted" style="margin-top:0;">Siden er åbnet i <b>${esc(appName)}</b>. På iPhone virker notifikationer kun, når appen er lagt på hjemmeskærmen <b>fra Safari</b>:</p>` + steps;
+    } else if(isIOS() && !isStandalone()){
+      html = `<p class="muted" style="margin-top:0;">Appen er åbnet i Safari, ikke fra hjemmeskærmen. På iPhone virker notifikationer kun fra ikonet på hjemmeskærmen:</p>` + steps;
+    } else if(isIOS()){
+      html = `<p class="muted" style="margin-top:0;">Appen er åbnet fra hjemmeskærmen, men iPhone giver den ikke adgang til notifikationer. Det sker typisk hvis ikonet er lavet fra en anden app end Safari. Slet ikonet på hjemmeskærmen og læg det på igen fra Safari:</p>` + steps;
+    } else {
+      html = '<p class="muted" style="margin-top:0;">Denne browser understøtter desværre ikke notifikationer. Brug Chrome (Android) eller læg appen på hjemmeskærmen.</p>';
+    }
+    html += `<p class="muted" style="font-size:.74rem;margin-top:1rem;">Teknisk info: ${isIOS() ? 'iOS ' + (iosVer.join('.') || '?') : esc(navigator.platform || '')} · hjemmeskærm: ${isStandalone() ? 'ja' : 'nej'} · ${inApp ? 'app: ' + esc(appName) + ' · ' : ''}push: ${'PushManager' in window ? 'ja' : 'nej'} · notifikation: ${'Notification' in window ? 'ja' : 'nej'} · sw: ${'serviceWorker' in navigator ? 'ja' : 'nej'}</p>`;
     $('sheetBody').innerHTML = html; return;
   }
   const on = !!(st.sub && st.row && st.permission === 'granted');
