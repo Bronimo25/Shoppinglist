@@ -1,6 +1,6 @@
 # Indkøb
 
-Familiens fælles indkøbsliste — [indkøb.bronimo.dk](https://xn--indkb-yua.bronimo.dk).
+Familiens fælles indkøbsliste — [dosmor.bronimo.dk](https://dosmor.bronimo.dk).
 
 Samme opsætning som budgetoverblik: én `index.html` (ingen build), hostet på GitHub Pages, data i Supabase
 (projektet `budgetoverblik`, tabellerne `shopping_*`), login med samme konto. Kun e-mails i `allowed_users` har adgang (RLS).

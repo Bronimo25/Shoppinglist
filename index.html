@@ -1627,7 +1627,7 @@ async function openPush(){
     const inApp = (ua.match(/Messenger|Instagram|FBAN|FBAV|Snapchat|LinkedInApp|Line\/|GSA\/|CriOS|FxiOS|EdgiOS|DuckDuckGo|MicroMessenger/) || [])[0];
     const appName = {FBAN:'Facebook', FBAV:'Facebook', Instagram:'Instagram', Messenger:'Messenger', 'GSA/':'Google-appen', CriOS:'Chrome', FxiOS:'Firefox', EdgiOS:'Edge'}[inApp] || inApp;
     const steps = `<div class="menu-list">
-           <div class="menu-item"><span class="e">1️⃣</span><span class="t">Åbn <b>${esc(location.host === 'xn--indkb-yua.bronimo.dk' ? 'indkøb.bronimo.dk' : location.host + location.pathname)}</b> i <b>Safari</b></span></div>
+           <div class="menu-item"><span class="e">1️⃣</span><span class="t">Åbn <b>${esc(location.host + (location.pathname === '/' ? '' : location.pathname))}</b> i <b>Safari</b></span></div>
            <div class="menu-item"><span class="e">2️⃣</span><span class="t">Tryk på <b>Del</b>-knappen (firkanten med pilen) → <b>Føj til hjemmeskærm</b></span></div>
            <div class="menu-item"><span class="e">3️⃣</span><span class="t">Åbn Indkøb fra <b>ikonet på hjemmeskærmen</b> og gå til Menu → Notifikationer</span></div>
          </div>`;
@@ -1637,7 +1637,7 @@ async function openPush(){
       html = `<p class="muted" style="margin-top:0;">Siden er åbnet <b>uden sikker forbindelse</b> (http i stedet for https). Så slår telefonen notifikationer fra.</p>
         <div class="menu-list">
           <div class="menu-item"><span class="e">1️⃣</span><span class="t">Slet Indkøb-ikonet på hjemmeskærmen</span></div>
-          <div class="menu-item"><span class="e">2️⃣</span><span class="t">Åbn <b>https://indkøb.bronimo.dk</b> i Safari — med <b>https://</b> foran<small>Ser du en sikkerhedsadvarsel, er HTTPS ikke slået til endnu i GitHub Pages</small></span></div>
+          <div class="menu-item"><span class="e">2️⃣</span><span class="t">Åbn <b>https://${esc(location.host + (location.pathname === '/' ? '' : location.pathname))}</b> i Safari — med <b>https://</b> foran<small>Ser du en sikkerhedsadvarsel, er HTTPS ikke slået til endnu i GitHub Pages</small></span></div>
           <div class="menu-item"><span class="e">3️⃣</span><span class="t">Del → <b>Føj til hjemmeskærm</b>, og åbn appen fra det nye ikon</span></div>
         </div>
         <div class="btns"><a class="btn" style="display:grid;place-items:center;text-decoration:none;" href="${esc(httpsUrl)}">Åbn sikker version</a></div>`;
