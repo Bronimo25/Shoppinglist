@@ -1355,6 +1355,7 @@ function openMenu(){
       <button data-theme-set="dark" class="${theme === 'dark' ? 'on' : ''}">Mørk</button>
     </div>
     <div class="menu-list">
+      <button class="menu-item" data-m="push"><span class="e">🔔</span><span class="t">Notifikationer<small>Få besked når den anden tilføjer, handler m.m.</small></span></button>
       <button class="menu-item" data-m="trash"><span class="e">🗑</span><span class="t">Papirkurv<small>Genskab slettede varer og lister (15 dage)</small></span></button>
       <button class="menu-item" data-m="help"><span class="e">💡</span><span class="t">Tips & genveje</span></button>
       <button class="menu-item" data-m="logout"><span class="e">🚪</span><span class="t">Log ud<small>${esc(state.me || '')}</small></span></button>
@@ -1373,6 +1374,7 @@ function openMenu(){
       if(m === 'cat-order') openCategories();
       if(m === 'help') openHelp();
       if(m === 'trash') openTrash();
+      if(m === 'push') openPush();
       if(m === 'logout') sb.auth.signOut().then(() => { localStorage.removeItem('indkob-cache'); location.reload(); });
     }));
   });
@@ -1571,6 +1573,106 @@ function openCatalogNew(prefill){
   });
 }
 
+/* ---------- Push-notifikationer ---------- */
+const PUSH_FN = SUPABASE_URL + '/functions/v1/indkob-push';
+const PUSH_KINDS = [
+  ['added', '🛒', 'Når den anden tilføjer varer', 'Flere varer i træk samles i én besked'],
+  ['urgent', '🔴', 'Når noget markeres som vigtigt', 'Fx "HUSK: Bleer str. 7"'],
+  ['shopping', '🏪', 'Når den anden er ude at handle', '"Rune er i butikken — mangler du noget?"'],
+  ['done', '✅', 'Når den anden har handlet færdig', 'Med antal varer i kurven'],
+];
+const isStandalone = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const isIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+function b64ToUint8(b64){
+  const pad = '='.repeat((4 - b64.length % 4) % 4);
+  const raw = atob((b64 + pad).replace(/-/g, '+').replace(/_/g, '/'));
+  return Uint8Array.from([...raw].map(c => c.charCodeAt(0)));
+}
+async function pushState(){
+  if(!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return {supported: false};
+  const reg = await navigator.serviceWorker.ready;
+  const sub = await reg.pushManager.getSubscription();
+  let row = null;
+  if(sub){ const { data } = await sb.from('shopping_push_subscriptions').select('*').eq('endpoint', sub.endpoint).maybeSingle(); row = data; }
+  return {supported: true, reg, sub, row, permission: Notification.permission};
+}
+async function enablePush(){
+  const perm = await Notification.requestPermission();
+  if(perm !== 'granted') throw new Error(perm === 'denied' ? 'denied' : 'dismissed');
+  const reg = await navigator.serviceWorker.ready;
+  const { publicKey } = await (await fetch(PUSH_FN + '?action=key')).json();
+  let sub = await reg.pushManager.getSubscription();
+  if(!sub) sub = await reg.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: b64ToUint8(publicKey)});
+  const j = sub.toJSON();
+  const { error } = await sb.from('shopping_push_subscriptions').upsert({
+    endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, display_name: state.me || null,
+    user_agent: navigator.userAgent.slice(0, 200),
+  }, {onConflict: 'endpoint'});
+  if(error) throw error;
+}
+async function disablePush(st){
+  if(st.sub){ await sb.from('shopping_push_subscriptions').delete().eq('endpoint', st.sub.endpoint); await st.sub.unsubscribe().catch(() => {}); }
+}
+async function sendPushEvent(kind, payload){
+  try{ await sb.from('shopping_push_events').insert({kind, actor: state.me || null, payload: payload || {}}); }catch{}
+}
+
+async function openPush(){
+  openSheet('Notifikationer', '<p class="muted" style="margin-top:0;">Henter…</p>');
+  const st = await pushState().catch(() => ({supported: false}));
+  let html = '';
+  if(!st.supported){
+    html = isIOS() && !isStandalone()
+      ? `<p class="muted" style="margin-top:0;">På iPhone virker notifikationer kun, når appen er lagt på hjemmeskærmen:</p>
+         <div class="menu-list">
+           <div class="menu-item"><span class="e">1️⃣</span><span class="t">Tryk på <b>Del</b>-knappen i Safari (firkanten med pilen)</span></div>
+           <div class="menu-item"><span class="e">2️⃣</span><span class="t">Vælg <b>Føj til hjemmeskærm</b></span></div>
+           <div class="menu-item"><span class="e">3️⃣</span><span class="t">Åbn Indkøb fra hjemmeskærmen og kom tilbage hertil</span></div>
+         </div><p class="muted">Kræver iOS 16.4 eller nyere.</p>`
+      : '<p class="muted" style="margin-top:0;">Denne browser understøtter desværre ikke notifikationer. Prøv at lægge appen på hjemmeskærmen, eller brug Safari/Chrome.</p>';
+    $('sheetBody').innerHTML = html; return;
+  }
+  const on = !!(st.sub && st.row && st.permission === 'granted');
+  const prefs = (st.row && st.row.prefs) || {};
+  html += `<p class="muted" style="margin-top:0;">Du får kun besked om det, <b>den anden</b> gør — aldrig om dine egne ændringer. Indstillingen gælder denne telefon.</p>`;
+  if(st.permission === 'denied'){
+    html += `<div class="menu-list"><div class="menu-item"><span class="e">🚫</span><span class="t">Notifikationer er blokeret<small>${isIOS() ? 'Gå til Indstillinger → Notifikationer → Indkøb og slå "Tillad notifikationer" til.' : 'Tillad notifikationer for siden i browserens indstillinger.'}</small></span></div></div>`;
+  }
+  html += `<label class="toggle-row"><span>🔔 Notifikationer på denne telefon</span><span class="switch"><input type="checkbox" id="pushOn"${on ? ' checked' : ''}><span></span></span></label>`;
+  if(on){
+    html += `<div class="section-label">Giv mig besked</div><div class="menu-list">${PUSH_KINDS.map(([k, e, t, sm]) => `
+      <label class="menu-item" style="cursor:pointer;"><span class="e">${e}</span><span class="t">${t}<small>${sm}</small></span>
+        <span class="switch"><input type="checkbox" data-pref="${k}"${prefs[k] !== false ? ' checked' : ''}><span></span></span></label>`).join('')}</div>
+      <div class="btns"><button class="btn secondary" id="pushTest" type="button">Send testbesked</button></div>`;
+  }
+  $('sheetBody').innerHTML = html;
+  $('pushOn').addEventListener('change', async e => {
+    e.target.disabled = true;
+    try{
+      if(e.target.checked){ await enablePush(); showToast('Notifikationer er slået til'); }
+      else { await disablePush(st); showToast('Notifikationer er slået fra'); }
+    }catch(err){
+      showToast(err.message === 'denied' ? 'Notifikationer er blokeret i telefonens indstillinger' : err.message === 'dismissed' ? 'Du skal trykke "Tillad"' : 'Det lykkedes ikke: ' + (err.message || err));
+    }
+    openPush();
+  });
+  $('sheetBody').querySelectorAll('[data-pref]').forEach(cb => cb.addEventListener('change', async () => {
+    const p = {...prefs}; $('sheetBody').querySelectorAll('[data-pref]').forEach(x => p[x.dataset.pref] = x.checked);
+    Object.assign(prefs, p);
+    const { error } = await sb.from('shopping_push_subscriptions').update({prefs: p}).eq('endpoint', st.sub.endpoint);
+    if(error) showToast('Kunne ikke gemme — er du online?');
+  }));
+  if($('pushTest')) $('pushTest').addEventListener('click', async () => {
+    const b = $('pushTest'); b.disabled = true; b.textContent = 'Sender…';
+    try{
+      const { data: { session } } = await sb.auth.getSession();
+      const r = await (await fetch(PUSH_FN, {method: 'POST', headers: {'Content-Type': 'application/json', Authorization: 'Bearer ' + session.access_token}, body: JSON.stringify({action: 'test'})})).json();
+      showToast(r.sent ? 'Testbesked sendt — den dukker op om et øjeblik' : 'Kunne ikke sende testbesked');
+    }catch{ showToast('Kunne ikke sende testbesked'); }
+    b.disabled = false; b.textContent = 'Send testbesked';
+  });
+}
+
 /* ---------- Papirkurv: slettede varer, faste varer, lister og skabeloner gemmes i 15 dage ---------- */
 const TRASH_DAYS = 15;
 function ago(iso){
@@ -1696,6 +1798,7 @@ function openHelp(){
       <div class="menu-item"><span class="e">👆</span><span class="t">Tryk på en vare<small>Lægger den i kurven. Tryk igen for at fortryde</small></span></div>
       <div class="menu-item"><span class="e">👈</span><span class="t">Swipe til venstre<small>Sletter varen (kan fortrydes)</small></span></div>
       <div class="menu-item"><span class="e">⋯</span><span class="t">Prikkerne til højre<small>Rediger antal, pris, note, kategori eller flyt til anden liste</small></span></div>
+      <div class="menu-item"><span class="e">🔔</span><span class="t">Notifikationer<small>Menu → Notifikationer. På iPhone skal appen først lægges på hjemmeskærmen</small></span></div>
       <div class="menu-item"><span class="e">🏬</span><span class="t">Kategorier<small>Menu → Kategorier: lav egne, omdøb og sorter efter butikken. Forkert kategori? ⋯ på varen → vælg ny, så huskes den</small></span></div>
       <div class="menu-item"><span class="e">🏷</span><span class="t">Billigste pris<small>Under ⋯ på en vare: notér pris + mængde, så beregnes kilo-/literprisen og den billigste huskes</small></span></div>
       <div class="menu-item"><span class="e">🛒</span><span class="t">Handl-knappen<small>Store knapper, fremdrift og skærmen holdes tændt mens du handler</small></span></div>
@@ -1713,6 +1816,11 @@ async function setShopping(on){
   $('shopBtn').classList.toggle('on', on);
   $('shopBtn').setAttribute('aria-pressed', on);
   $('shopBtn').textContent = on ? '✓ Færdig' : '🛒 Handl';
+  if(on){
+    // Fortæl den anden at man er i butikken (højst én gang pr. 20 min)
+    const last = ls.get('indkob-last-shopping-push', 0);
+    if(Date.now() - last > 20 * 60000){ ls.set('indkob-last-shopping-push', Date.now()); sendPushEvent('shopping'); }
+  }
   try{
     if(on && 'wakeLock' in navigator){ wakeLock = await navigator.wakeLock.request('screen'); }
     else if(!on && wakeLock){ await wakeLock.release(); wakeLock = null; }
@@ -1724,6 +1832,7 @@ $('shopBtn').addEventListener('click', () => {
     const list = currentList();
     const done = listItems(list.id).filter(i => i.checked).length;
     setShopping(false);
+    if(done) sendPushEvent('done', {count: done, list: list.name});
     if(done) showToast(`Færdig! ${done} ${done === 1 ? 'vare' : 'varer'} i kurven`, 'Ryd kurv', () => clearChecked(list.id));
   } else setShopping(true);
 });

@@ -154,3 +154,11 @@ create trigger shopping_templates_trash after delete on public.shopping_template
 
 create extension if not exists pg_cron;
 select cron.schedule('indkob-trash-purge', '17 3 * * *', $$delete from public.shopping_trash where deleted_at < now() - interval '15 days'$$);
+
+-- Push-notifikationer (migration "indkob_push"): se også supabase/functions/indkob-push
+-- shopping_push_subscriptions: telefoner (RLS: kun egne rækker), prefs pr. type (added/urgent/shopping/done)
+-- shopping_push_events: kø af hændelser. Varer tilføjet/markeret vigtig indsættes af trigger på shopping_items;
+--   'shopping'/'done' indsættes af appen. En trigger kalder edge-funktionen via pg_net, som venter 12 sek.,
+--   samler hændelser fra samme person og sender til alle andres telefoner.
+-- shopping_push_config: VAPID-nøgler (laves af funktionen selv, kun service role kan læse).
+-- Gamle hændelser ryddes dagligt (pg_cron 'indkob-push-events-purge').
