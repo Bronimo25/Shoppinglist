@@ -1631,7 +1631,17 @@ async function openPush(){
            <div class="menu-item"><span class="e">2️⃣</span><span class="t">Tryk på <b>Del</b>-knappen (firkanten med pilen) → <b>Føj til hjemmeskærm</b></span></div>
            <div class="menu-item"><span class="e">3️⃣</span><span class="t">Åbn Indkøb fra <b>ikonet på hjemmeskærmen</b> og gå til Menu → Notifikationer</span></div>
          </div>`;
-    if(isIOS() && iosVer.length && (iosVer[0] < 16 || (iosVer[0] === 16 && iosVer[1] < 4))){
+    const insecure = !window.isSecureContext || location.protocol !== 'https:' && !/^(localhost|127\.)/.test(location.hostname);
+    if(insecure){
+      const httpsUrl = 'https://' + location.host + location.pathname;
+      html = `<p class="muted" style="margin-top:0;">Siden er åbnet <b>uden sikker forbindelse</b> (http i stedet for https). Så slår telefonen notifikationer fra.</p>
+        <div class="menu-list">
+          <div class="menu-item"><span class="e">1️⃣</span><span class="t">Slet Indkøb-ikonet på hjemmeskærmen</span></div>
+          <div class="menu-item"><span class="e">2️⃣</span><span class="t">Åbn <b>https://indkøb.bronimo.dk</b> i Safari — med <b>https://</b> foran<small>Ser du en sikkerhedsadvarsel, er HTTPS ikke slået til endnu i GitHub Pages</small></span></div>
+          <div class="menu-item"><span class="e">3️⃣</span><span class="t">Del → <b>Føj til hjemmeskærm</b>, og åbn appen fra det nye ikon</span></div>
+        </div>
+        <div class="btns"><a class="btn" style="display:grid;place-items:center;text-decoration:none;" href="${esc(httpsUrl)}">Åbn sikker version</a></div>`;
+    } else if(isIOS() && iosVer.length && (iosVer[0] < 16 || (iosVer[0] === 16 && iosVer[1] < 4))){
       html = `<p class="muted" style="margin-top:0;">Din iPhone kører iOS ${iosVer.join('.')}. Notifikationer fra apps på hjemmeskærmen kræver <b>iOS 16.4 eller nyere</b>. Opdater under Indstillinger → Generelt → Softwareopdatering.</p>`;
     } else if(isIOS() && inApp){
       html = `<p class="muted" style="margin-top:0;">Siden er åbnet i <b>${esc(appName)}</b>. På iPhone virker notifikationer kun, når appen er lagt på hjemmeskærmen <b>fra Safari</b>:</p>` + steps;
@@ -1642,7 +1652,7 @@ async function openPush(){
     } else {
       html = '<p class="muted" style="margin-top:0;">Denne browser understøtter desværre ikke notifikationer. Brug Chrome (Android) eller læg appen på hjemmeskærmen.</p>';
     }
-    html += `<p class="muted" style="font-size:.74rem;margin-top:1rem;">Teknisk info: ${isIOS() ? 'iOS ' + (iosVer.join('.') || '?') : esc(navigator.platform || '')} · hjemmeskærm: ${isStandalone() ? 'ja' : 'nej'} · ${inApp ? 'app: ' + esc(appName) + ' · ' : ''}push: ${'PushManager' in window ? 'ja' : 'nej'} · notifikation: ${'Notification' in window ? 'ja' : 'nej'} · sw: ${'serviceWorker' in navigator ? 'ja' : 'nej'}</p>`;
+    html += `<p class="muted" style="font-size:.74rem;margin-top:1rem;">Teknisk info: ${isIOS() ? 'iOS ' + (iosVer.join('.') || '?') : esc(navigator.platform || '')} · hjemmeskærm: ${isStandalone() ? 'ja' : 'nej'} · ${inApp ? 'app: ' + esc(appName) + ' · ' : ''}push: ${'PushManager' in window ? 'ja' : 'nej'} · notifikation: ${'Notification' in window ? 'ja' : 'nej'} · sw: ${'serviceWorker' in navigator ? 'ja' : 'nej'} · ${esc(location.protocol.replace(':',''))}${window.isSecureContext ? '' : ' (usikker)'}</p>`;
     $('sheetBody').innerHTML = html; return;
   }
   const on = !!(st.sub && st.row && st.permission === 'granted');
