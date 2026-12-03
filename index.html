@@ -135,6 +135,18 @@
   .cat.in-store{margin-top:.45rem;}
   .cat.in-store .cat-head{font-size:.68rem;margin-bottom:.22rem;}
   .store-pick{display:flex;flex-wrap:wrap;gap:.4rem;}
+  .slogo{display:inline-block;vertical-align:middle;object-fit:contain;border-radius:5px;background:#fff;flex:none;}
+  .slogo,.semoji{width:18px;height:18px;}
+  .semoji{display:inline-grid;place-items:center;vertical-align:middle;font-size:.95em;line-height:1;flex:none;}
+  .slogo.xs,.semoji.xs{width:14px;height:14px;border-radius:3px;}
+  .slogo.sm,.semoji.sm{width:18px;height:18px;}
+  .slogo.md,.semoji.md{width:26px;height:26px;border-radius:7px;}
+  .slogo.lg,.semoji.lg{width:28px;height:28px;border-radius:7px;font-size:1.25rem;}
+  .store-head .se{display:inline-flex;}
+  .store-tag{display:inline-flex;align-items:center;gap:.25rem;}
+  .domain-row{display:flex;align-items:center;gap:.6rem;}
+  .domain-row input{flex:1;}
+  .field small.muted{display:block;margin:.35rem .15rem 0;font-size:.74rem;}
   .basket-head{display:flex;align-items:center;gap:.5rem;margin:0 .2rem .5rem;}
   .basket-head button.toggle{border:none;background:none;padding:.3rem 0;font-weight:600;color:var(--muted);font-size:.9rem;display:flex;align-items:center;gap:.35rem;}
   .basket-head .spacer{flex:1;}
@@ -683,6 +695,32 @@ function selectList(id){
 const groupMode = () => ls.get('indkob-group', 'store');
 const storeNames = () => [...state.stores].sort((a,b) => a.position - b.position).map(x => x.name);
 const storeEmoji = name => (state.stores.find(x => x.name === name) || {}).emoji || '🏪';
+// Logoer: de kendte butikker ligger i appen (virker offline), andre hentes fra butikkens hjemmeside
+const BUNDLED_LOGOS = ['rema1000.dk','netto.dk','superbrugsen.dk','lidl.dk','foetex.dk','bilka.dk','jysk.dk','harald-nyborg.dk'];
+function cleanDomain(d){ return String(d || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/\/.*$/, ''); }
+function guessDomain(name){
+  const base = keyOf(name).replace(/æ/g, 'ae').replace(/ø/g, 'oe').replace(/å/g, 'aa').replace(/[^a-z0-9]/g, '');
+  return base ? base + '.dk' : '';
+}
+function logoSrc(domain){
+  const d = cleanDomain(domain); if(!d) return '';
+  return BUNDLED_LOGOS.includes(d) ? `icons/stores/${d}.png` : `https://www.google.com/s2/favicons?domain=${encodeURIComponent(d)}&sz=64`;
+}
+// Butikkens logo som <img>; falder tilbage til emoji hvis logoet ikke kan hentes
+function storeIcon(name, cls = ''){
+  const st = state.stores.find(x => x.name === name);
+  const emoji = st ? st.emoji : '🏪';
+  const src = st ? logoSrc(st.domain) : '';
+  return src ? `<img class="slogo ${cls}" src="${esc(src)}" alt="" loading="lazy" data-emoji="${esc(emoji)}" onload="logoLoad(this)" onerror="logoFail(this)">` : `<span class="semoji ${cls}">${esc(emoji)}</span>`;
+}
+window.logoFail = img => {
+  // Prøv "www." én gang (nogle sider har kun logo dér), ellers vis emoji
+  const m = img.src.match(/[?&]domain=([^&]+)/);
+  if(m && !img.dataset.www && !decodeURIComponent(m[1]).startsWith('www.')){ img.dataset.www = '1'; img.src = img.src.replace('domain=' + m[1], 'domain=' + encodeURIComponent('www.' + decodeURIComponent(m[1]))); return; }
+  const sp = document.createElement('span'); sp.className = 'semoji ' + img.className.replace('slogo', ''); sp.textContent = img.dataset.emoji || '🏪'; img.replaceWith(sp);
+};
+// Google sender en lille standard-globus (16 px) når en side ikke har et logo — behandl den som "intet logo"
+window.logoLoad = img => { if(img.src.includes('s2/favicons') && img.naturalWidth <= 16) logoFail(img); };
 // "rema" → "Rema 1000", "brugsen" → "SuperBrugsen"
 function matchStore(text){
   const q = keyOf(text || '').replace(/^@/, '');
@@ -691,10 +729,10 @@ function matchStore(text){
   return names.find(n => keyOf(n) === q) || names.find(n => keyOf(n).startsWith(q))
       || (q.length >= 3 ? names.find(n => keyOf(n).includes(q)) : null) || null;
 }
-function createStore(name, emoji){
+function createStore(name, emoji, domain){
   const exists = state.stores.find(x => keyOf(x.name) === keyOf(name));
   if(exists) return exists;
-  const row = {id: uuid(), name, emoji: emoji || '🏪', position: Math.max(-1, ...state.stores.map(x => x.position)) + 1};
+  const row = {id: uuid(), name, emoji: emoji || '🏪', domain: cleanDomain(domain) || guessDomain(name), position: Math.max(-1, ...state.stores.map(x => x.position)) + 1};
   state.stores.push(row);
   enqueue({kind:'upsert', table:'shopping_stores', row});
   saveCache();
@@ -1004,7 +1042,7 @@ const ICON_EDIT = '<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.2"/><cir
 
 function itemHTML(it){
   const subs = [];
-  if(it.store && !it.checked && !(groupMode() === 'store' && listItems(it.list_id).some(i => !i.checked && i.store))) subs.push(`${esc(storeEmoji(it.store))} ${esc(it.store)}`);
+  if(it.store && !it.checked && !(groupMode() === 'store' && listItems(it.list_id).some(i => !i.checked && i.store))) subs.push(`<span class="store-tag">${storeIcon(it.store, 'xs')} ${esc(it.store)}</span>`);
   if(it.note) subs.push(esc(it.note));
   const best = bestSummary(keyOf(it.name));
   if(best && !it.checked) subs.push('<span class="best">🏷 ' + best + '</span>');
@@ -1089,7 +1127,7 @@ function render(){
         const isCol = collapsed.has(st);
         html += `<section class="store-sec${isCol ? ' collapsed' : ''}">
           <div class="store-head" data-store-toggle="${esc(st)}">
-            <span class="se">${st ? esc(storeEmoji(st)) : '📝'}</span>
+            <span class="se">${st ? storeIcon(st, 'lg') : '📝'}</span>
             <span class="sn">${st ? esc(st) : 'Hvor som helst'}</span>
             <span class="sc">${items.length}</span>
             <button class="store-add" type="button" data-store-add="${esc(st)}" aria-label="Tilføj til ${esc(st || 'listen')}">＋</button>
@@ -1608,7 +1646,7 @@ function storePickerHTML(selected){
   if(selected && !names.includes(selected)) names.push(selected);
   return `<div class="store-pick">
     <button type="button" class="chip${!selected ? ' active' : ''}" data-st="">📝 Hvor som helst</button>
-    ${names.map(n => `<button type="button" class="chip${n === selected ? ' active' : ''}" data-st="${esc(n)}">${esc(storeEmoji(n))} ${esc(n)}</button>`).join('')}
+    ${names.map(n => `<button type="button" class="chip${n === selected ? ' active' : ''}" data-st="${esc(n)}">${storeIcon(n, 'sm')} ${esc(n)}</button>`).join('')}
     <button type="button" class="chip add" data-newstore>＋ Ny butik</button></div>`;
 }
 function wireStorePicker(container, onPick){
@@ -1629,7 +1667,7 @@ function openStores(){
   const draw = () => [...state.stores].sort((a,b) => a.position - b.position).map((st, i, arr) => {
     const n = state.items.filter(x => x.store === st.name && !x.checked).length;
     return `<div class="menu-item">
-      <span class="e">${esc(st.emoji)}</span>
+      <span class="e">${storeIcon(st.name, 'md')}</span>
       <span class="t" data-sedit="${st.id}">${esc(st.name)}<small>${n ? n + ' på listerne · ' : ''}tryk for at redigere</small></span>
       <button class="act" data-up="${i}" type="button" ${i === 0 ? 'disabled style="opacity:.3"' : ''} aria-label="Flyt op">↑</button>
       <button class="act" data-down="${i}" type="button" ${i === arr.length - 1 ? 'disabled style="opacity:.3"' : ''} aria-label="Flyt ned">↓</button></div>`;
@@ -1657,13 +1695,20 @@ function openStoreEdit(id){
   let emoji = st ? st.emoji : '🏪';
   openSheet(st ? 'Rediger butik' : 'Ny butik', `
     <div class="field"><label for="seName">Navn</label><input id="seName" value="${st ? esc(st.name) : ''}" placeholder="fx Lidl, Matas, Normal" autocapitalize="words"></div>
-    <div class="field"><label>Ikon</label>${emojiPickerHTML('seEmoji', emoji, ['Steder & lejligheder'])}</div>
+    <div class="field"><label for="seDomain">Hjemmeside (til logo)</label>
+      <div class="domain-row"><span id="seLogo">${st ? storeIcon(st.name, 'lg') : '<span class="semoji lg">🏪</span>'}</span><input id="seDomain" value="${st ? esc(st.domain || '') : ''}" placeholder="fx matas.dk" autocapitalize="none" autocorrect="off" inputmode="url"></div>
+      <small class="muted">Logoet hentes fra butikkens hjemmeside. Vises der intet logo, bruges ikonet nedenfor.</small></div>
+    <div class="field"><label>Ikon (bruges hvis der ikke er et logo)</label>${emojiPickerHTML('seEmoji', emoji, ['Steder & lejligheder'])}</div>
     ${st ? '<p class="muted">Sletter du butikken, bliver dens varer liggende under "Hvor som helst".</p><div class="btns sticky-btns"><button class="btn danger" id="seDel" type="button">Slet butik</button></div>'
          : '<div class="btns sticky-btns"><button class="btn" id="seSave" type="button">Opret butik</button></div>'}
   `, body => {
     if(!st){
       wireEmojiPicker('seEmoji', e => { emoji = e; });
-      const create = () => { const name = capitalize($('seName').value); if(!name){ $('seName').focus(); return; } createStore(name, emoji); render(); openStores(); };
+      let domainTouched = false;
+      const preview = () => { const d = cleanDomain($('seDomain').value); const src = logoSrc(d); $('seLogo').innerHTML = src ? `<img class="slogo lg" src="${esc(src)}" alt="" data-emoji="${esc(emoji)}" onload="logoLoad(this)" onerror="logoFail(this)">` : `<span class="semoji lg">${esc(emoji)}</span>`; };
+      $('seName').addEventListener('input', () => { if(!domainTouched){ $('seDomain').value = guessDomain($('seName').value); preview(); } });
+      $('seDomain').addEventListener('input', () => { domainTouched = true; preview(); });
+      const create = () => { const name = capitalize($('seName').value); if(!name){ $('seName').focus(); return; } createStore(name, emoji, $('seDomain').value); render(); openStores(); };
       $('seSave').addEventListener('click', create);
       $('seName').addEventListener('keydown', e => { if(e.key === 'Enter') create(); });
       setTimeout(() => $('seName').focus(), 280);
@@ -1674,10 +1719,11 @@ function openStoreEdit(id){
     const persist = async () => {
       if(deleted || !$('seName')) return;
       const name = capitalize($('seName').value) || st.name;
-      if(name === st.name && emoji === st.emoji) return;
+      const domain = cleanDomain($('seDomain').value) || null;
+      if(name === st.name && emoji === st.emoji && domain === (st.domain || null)) return;
       if(name !== st.name && state.stores.some(x => x.id !== st.id && keyOf(x.name) === keyOf(name))){ showToast(`"${name}" findes allerede`); $('seName').value = st.name; return; }
       const old = st.name;
-      Object.assign(st, {name, emoji});
+      Object.assign(st, {name, emoji, domain});
       enqueue({kind:'upsert', table:'shopping_stores', row: {...st}});
       if(old !== name){
         state.items.forEach(i => { if(i.store === old) i.store = name; });
@@ -1691,6 +1737,9 @@ function openStoreEdit(id){
     wireEmojiPicker('seEmoji', e => { emoji = e; persist(); });
     $('seName').addEventListener('blur', persist);
     $('seName').addEventListener('keydown', e => { if(e.key === 'Enter') e.target.blur(); });
+    $('seDomain').addEventListener('input', () => { const src = logoSrc($('seDomain').value); $('seLogo').innerHTML = src ? `<img class="slogo lg" src="${esc(src)}" alt="" data-emoji="${esc(emoji)}" onload="logoLoad(this)" onerror="logoFail(this)">` : `<span class="semoji lg">${esc(emoji)}</span>`; });
+    $('seDomain').addEventListener('blur', persist);
+    $('seDomain').addEventListener('keydown', e => { if(e.key === 'Enter') e.target.blur(); });
     $('seDel').addEventListener('click', async () => {
       if(!confirm(`Slet butikken "${st.name}"? Varerne bliver liggende under "Hvor som helst".`)) return;
       deleted = true;

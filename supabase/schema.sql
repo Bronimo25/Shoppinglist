@@ -177,3 +177,7 @@ alter table public.shopping_items add column store text;                        
 alter table public.shopping_catalog add column store_counts jsonb not null default '{}';   -- {"Rema 1000": 3, ...} — hvor varen plejer at blive købt
 alter table public.shopping_catalog add column last_store text;
 -- shopping_move_store(old_name, new_name): omdøb/slet butik og flyt varer + hukommelse med
+
+-- Butikslogoer (migration "indkob_store_domain"): hjemmeside pr. butik. Kendte butikkers logoer ligger i
+-- icons/stores/<domæne>.png; andre hentes som favicon fra hjemmesiden, emoji bruges hvis der ikke er et logo.
+alter table public.shopping_stores add column domain text;

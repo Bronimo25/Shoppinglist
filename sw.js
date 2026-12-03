@@ -1,10 +1,18 @@
-const CACHE_NAME = 'indkob-v2';
+const CACHE_NAME = 'indkob-v3';
 const SHELL_FILES = [
   './',
   './index.html',
   './manifest.json',
   './icons/icon-192.png',
   './icons/icon-512.png',
+  './icons/stores/rema1000.dk.png',
+  './icons/stores/netto.dk.png',
+  './icons/stores/superbrugsen.dk.png',
+  './icons/stores/lidl.dk.png',
+  './icons/stores/foetex.dk.png',
+  './icons/stores/bilka.dk.png',
+  './icons/stores/jysk.dk.png',
+  './icons/stores/harald-nyborg.dk.png',
   'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js'
 ];
 
