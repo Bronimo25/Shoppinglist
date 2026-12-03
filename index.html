@@ -200,6 +200,7 @@
   .switch input:checked + span{background:var(--accent);}
   .switch input:checked + span::after{transform:translateX(20px);}
   .btns{display:flex;gap:.6rem;margin-top:.4rem;}
+  .btn.saved{background:var(--positive);transition:background .2s;}
   .sticky-btns{position:sticky;bottom:calc(-1.2rem - env(safe-area-inset-bottom));z-index:2;background:var(--bg);margin:0 -1.1rem calc(-1.2rem - env(safe-area-inset-bottom));padding:.7rem 1.1rem calc(.7rem + env(safe-area-inset-bottom));border-top:1px solid var(--line);}
   .btn{flex:1;height:50px;border-radius:14px;border:none;background:var(--accent);color:#fff;font-weight:600;font-size:1rem;}
   .btn:active{background:var(--accent-hover);}
@@ -1396,6 +1397,7 @@ $('listChips').addEventListener('click', e => {
    ========================================================= */
 let sheetCleanup = null;
 function openSheet(title, html, onMount){
+  if(typeof sheetCleanup === 'function'){ const c = sheetCleanup; sheetCleanup = null; c(); } // fx gem automatisk før næste ark
   $('toast').classList.remove('show');
   $('sheetTitle').textContent = title;
   $('sheetBody').innerHTML = html;
@@ -1481,7 +1483,7 @@ function openCategories(){
   openSheet('Kategorier', `
     <p class="muted" style="margin-top:0;">Rækkefølgen her er den rækkefølge, listen vises i. Sæt den som I går rundt i butikken. Den deles mellem jeres telefoner.</p>
     <div class="menu-list" id="coList">${draw()}</div>
-    <div class="btns"><button class="btn" id="coNew" type="button">＋ Ny kategori</button></div>
+    <div class="btns sticky-btns"><button class="btn" id="coNew" type="button">＋ Ny kategori</button></div>
     <p class="muted" style="margin-top:1rem;"><b>Hvilken kategori kommer en vare i?</b> Appen gætter ud fra navnet første gang. Er det forkert, så tryk på <b>⋯</b> ved varen og vælg en anden kategori. Appen husker valget, så varen havner det rigtige sted næste gang. Under <b>Faste varer</b> kan du også ændre kategori uden at varen er på listen.</p>
   `, body => {
     $('coList').addEventListener('click', e => {
@@ -1505,10 +1507,9 @@ function openCategoryEdit(id){
   openSheet(c ? 'Rediger kategori' : 'Ny kategori', `
     <div class="field"><label for="cgName">Navn</label><input id="cgName" value="${c ? esc(c.name) : ''}" placeholder="fx Frugt til madpakker, Netto-varer" autocapitalize="sentences"></div>
     <div class="field"><label>Ikon</label>${emojiPickerHTML('cgEmoji', emoji)}</div>
-    <div class="btns"><button class="btn" id="cgSave" type="button">${c ? 'Gem' : 'Opret kategori'}</button></div>
-    ${c ? `<div class="section-label">Slet kategori</div>
-      <div class="field"><label for="cgMove">Flyt ${n} ${n === 1 ? 'vare' : 'varer'} til</label><select id="cgMove">${others.map(o => `<option${o === fallbackCategory() ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select></div>
-      <div class="btns"><button class="btn danger" id="cgDelete" type="button" ${others.length ? '' : 'disabled'}>Slet "${esc(c.name)}"</button></div>` : ''}
+    ${c ? `<div class="section-label">Hvis kategorien slettes</div>
+      <div class="field"><label for="cgMove">Flyt ${n} ${n === 1 ? 'vare' : 'varer'} til</label><select id="cgMove">${others.map(o => `<option${o === fallbackCategory() ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select></div>` : ''}
+    <div class="btns sticky-btns">${c ? `<button class="btn danger" id="cgDelete" type="button" ${others.length ? '' : 'disabled'}>Slet</button>` : ''}<button class="btn" id="cgSave" type="button">${c ? 'Gem' : 'Opret kategori'}</button></div>
   `, body => {
     wireEmojiPicker('cgEmoji', e => { emoji = e; });
     $('cgSave').addEventListener('click', async () => {
@@ -1582,7 +1583,7 @@ function openStores(){
   openSheet('Butikker', `
     <p class="muted" style="margin-top:0;">Listen deles op i en sektion pr. butik i denne rækkefølge. Skriv <b>Rema: boller, æbler</b> for at lægge flere varer til en butik på én gang. Appen husker, hvor I plejer at købe hver vare.</p>
     <div class="menu-list" id="stList">${draw()}</div>
-    <div class="btns"><button class="btn" id="stNew" type="button">＋ Ny butik</button></div>
+    <div class="btns sticky-btns"><button class="btn" id="stNew" type="button">＋ Ny butik</button></div>
   `, body => {
     $('stList').addEventListener('click', e => {
       const ed = e.target.closest('[data-sedit]'); if(ed){ openStoreEdit(ed.dataset.sedit); return; }
@@ -1603,8 +1604,8 @@ function openStoreEdit(id){
   openSheet(st ? 'Rediger butik' : 'Ny butik', `
     <div class="field"><label for="seName">Navn</label><input id="seName" value="${st ? esc(st.name) : ''}" placeholder="fx Lidl, Matas, Normal" autocapitalize="words"></div>
     <div class="field"><label>Ikon</label>${emojiPickerHTML('seEmoji', emoji, ['Steder & lejligheder'])}</div>
-    <div class="btns">${st ? '<button class="btn danger" id="seDel" type="button">Slet</button>' : ''}<button class="btn" id="seSave" type="button">${st ? 'Gem' : 'Opret butik'}</button></div>
     ${st ? '<p class="muted">Sletter du butikken, bliver dens varer liggende under "Hvor som helst".</p>' : ''}
+    <div class="btns sticky-btns">${st ? '<button class="btn danger" id="seDel" type="button">Slet</button>' : ''}<button class="btn" id="seSave" type="button">${st ? 'Gem' : 'Opret butik'}</button></div>
   `, body => {
     wireEmojiPicker('seEmoji', e => { emoji = e; });
     $('seSave').addEventListener('click', async () => {
@@ -1653,28 +1654,41 @@ function openItemSheet(id){
     <label class="toggle-row"><span>🔴 Vigtig — må ikke glemmes</span><span class="switch"><input type="checkbox" id="fUrgent"${it.urgent ? ' checked' : ''}><span></span></span></label>
     <div class="field"><label>Kategori</label><div id="fCat">${catPickerHTML(it.category)}</div></div>
     <div class="field"><label for="fList">Liste</label><select id="fList">${listOpts}</select></div>
-    <div class="btns"><button class="btn danger" id="fDelete" type="button">Slet</button><button class="btn" id="fSave" type="button">Gem</button></div>
-    ${it.added_by ? `<p class="muted" style="text-align:center;margin-top:1rem;">Tilføjet af ${esc(it.added_by)}${it.created_at ? ' · ' + new Date(it.created_at).toLocaleDateString('da-DK', {day:'numeric', month:'short'}) : ''}</p>` : ''}
+    ${it.added_by ? `<p class="muted" style="text-align:center;margin:.2rem 0 .8rem;">Tilføjet af ${esc(it.added_by)}${it.created_at ? ' · ' + new Date(it.created_at).toLocaleDateString('da-DK', {day:'numeric', month:'short'}) : ''}</p>` : ''}
+    <div class="btns sticky-btns"><button class="btn danger" id="fDelete" type="button">Slet</button><button class="btn" id="fSave" type="button">Færdig</button></div>
   `, body => {
     let cat = it.category, store = it.store || null;
-    wireCatPicker($('fCat'), () => cat, name => { cat = name; });
-    wireStorePicker($('fStore'), name => { store = name; });
-    body.querySelectorAll('[data-step]').forEach(b => b.addEventListener('click', () => { $('fQty').value = bumpQty($('fQty').value, Number(b.dataset.step)); }));
-    $('fDelete').addEventListener('click', () => { closeSheet(); deleteItem(id); });
-    $('fPrices').addEventListener('click', () => openPriceSheet($('fName').value || it.name, {qty: $('fQty').value || it.qty, itemId: id}));
-    const save = () => {
-      const name = capitalize($('fName').value);
-      if(!name){ $('fName').focus(); return; }
+    // Gem automatisk: valg gemmes med det samme, tekst kort efter man holder op med at skrive
+    let timer = null, deleted = false;
+    const persist = () => {
+      clearTimeout(timer); timer = null;
+      const cur = state.items.find(i => i.id === id);
+      if(deleted || !cur || !$('fName')) return;
+      const name = capitalize($('fName').value) || cur.name; // tomt navn gemmes ikke
       let pr = $('fPrice').value.trim().replace(/\s*kr\.?$/i,'');
       if(pr.includes(',')) pr = pr.replace(/\./g,'').replace(',','.');
-      const price = pr === '' ? null : (isNaN(Number(pr)) ? it.price : Number(pr));
-      const storeChanged = (store || null) !== (it.store || null);
-      updateItem(id, {name, qty: $('fQty').value.trim(), note: $('fNote').value.trim(), urgent: $('fUrgent').checked, category: cat, list_id: $('fList').value, price, store});
+      const price = pr === '' ? null : (isNaN(Number(pr)) ? cur.price : Number(pr));
+      const patch = {name, qty: $('fQty').value.trim(), note: $('fNote').value.trim(), urgent: $('fUrgent').checked, category: cat, list_id: $('fList').value, price, store: store || null};
+      const changed = Object.keys(patch).filter(k => (patch[k] ?? null) !== (cur[k] ?? null));
+      if(!changed.length) return;
+      const storeChanged = changed.includes('store');
+      updateItem(id, patch);
       if(storeChanged && store) rememberStore(name, store);
-      closeSheet();
+      const btn = $('fSave');
+      if(btn){ btn.textContent = '✓ Gemt'; btn.classList.add('saved'); clearTimeout(btn._t); btn._t = setTimeout(() => { btn.textContent = 'Færdig'; btn.classList.remove('saved'); }, 1200); }
     };
-    $('fSave').addEventListener('click', save);
-    body.querySelectorAll('input').forEach(i => i.addEventListener('keydown', e => { if(e.key === 'Enter') save(); }));
+    const later = () => { clearTimeout(timer); timer = setTimeout(persist, 600); };
+    wireCatPicker($('fCat'), () => cat, name => { cat = name; persist(); });
+    wireStorePicker($('fStore'), name => { store = name; persist(); });
+    body.querySelectorAll('[data-step]').forEach(b => b.addEventListener('click', () => { $('fQty').value = bumpQty($('fQty').value, Number(b.dataset.step)); persist(); }));
+    ['fName','fQty','fPrice','fNote'].forEach(f => { $(f).addEventListener('input', later); $(f).addEventListener('blur', persist); });
+    $('fUrgent').addEventListener('change', persist);
+    $('fList').addEventListener('change', persist);
+    $('fDelete').addEventListener('click', () => { deleted = true; clearTimeout(timer); closeSheet(); deleteItem(id); });
+    $('fPrices').addEventListener('click', () => { persist(); openPriceSheet($('fName').value || it.name, {qty: $('fQty').value || it.qty, itemId: id}); });
+    $('fSave').addEventListener('click', () => { persist(); closeSheet(); });
+    body.querySelectorAll('input').forEach(i => i.addEventListener('keydown', e => { if(e.key === 'Enter'){ persist(); closeSheet(); } }));
+    return persist; // kaldes når arket lukkes (✕, tryk udenfor, Escape)
   });
 }
 
@@ -1684,7 +1698,7 @@ function openListSheet(listId){
   openSheet(l ? 'Rediger liste' : 'Ny liste', `
     <div class="field"><label for="lName">Navn</label><input id="lName" value="${l ? esc(l.name) : ''}" placeholder="fx Netto, Fest lørdag, Byggemarked" autocapitalize="sentences"></div>
     <div class="field"><label>Ikon</label>${emojiPickerHTML('lIcon', icon, ['Steder & lejligheder', 'Byg & have'])}</div>
-    <div class="btns">${l && state.lists.length > 1 ? '<button class="btn danger" id="lDelete" type="button">Slet liste</button>' : ''}<button class="btn" id="lSave" type="button">${l ? 'Gem' : 'Opret liste'}</button></div>
+    <div class="btns sticky-btns">${l && state.lists.length > 1 ? '<button class="btn danger" id="lDelete" type="button">Slet liste</button>' : ''}<button class="btn" id="lSave" type="button">${l ? 'Gem' : 'Opret liste'}</button></div>
   `, body => {
     wireEmojiPicker('lIcon', e => { icon = e; });
     const save = () => {
@@ -1773,7 +1787,7 @@ function openTemplates(){
   openSheet('Skabeloner & retter', `
     <p class="muted" style="margin-top:0;">Tryk <b>Brug</b> for at lægge varerne på <b>${esc(list.icon)} ${esc(list.name)}</b>. Du kan fravælge det, I har hjemme. Tryk ✎ for at rette i en skabelon.</p>
     <div class="menu-list" id="tplList">${draw()}</div>
-    <div class="btns"><button class="btn" id="tNew" type="button">＋ Ny skabelon / ret</button></div>
+    <div class="btns sticky-btns"><button class="btn" id="tNew" type="button">＋ Ny skabelon / ret</button></div>
   `, body => {
     body.addEventListener('click', e => {
       const use = e.target.closest('[data-t-use]');
@@ -1799,7 +1813,7 @@ function openTemplateUse(t){
   openSheet(`${t.icon} ${t.name}`, `
     <p class="muted" style="margin-top:0;">Fjern fluebenet ved det, I allerede har hjemme.</p>
     <div class="menu-list" id="tuList">${draw()}</div>
-    <div class="btns"><button class="btn secondary small" id="tuBack" type="button">‹ Tilbage</button><button class="btn" id="tuAdd" type="button">${esc(label())}</button></div>
+    <div class="btns sticky-btns"><button class="btn secondary small" id="tuBack" type="button">‹ Tilbage</button><button class="btn" id="tuAdd" type="button">${esc(label())}</button></div>
   `, body => {
     $('tuList').addEventListener('click', e => {
       const r = e.target.closest('[data-k]'); if(!r || r.disabled) return;
@@ -1853,7 +1867,7 @@ function openTemplateEditor(t){
     <div class="section-label">Vælg fra faste varer</div>
     <input class="search" id="tSearch" type="search" placeholder="Søg, fx hakket, ost, tortilla… eller skriv en ny vare" autocomplete="off">
     <div class="menu-list pick-list" id="tPick">${pickHTML()}</div>
-    <div class="btns" style="position:sticky;bottom:0;background:var(--bg);padding:.6rem 0 .2rem;">
+    <div class="btns sticky-btns">
       ${t ? '<button class="btn danger small" id="tDel" type="button">Slet</button>' : ''}
       <button class="btn secondary small" id="tFromList" type="button">＋ Fra listen</button>
       <button class="btn" id="tSave" type="button">Gem</button>
@@ -1919,7 +1933,7 @@ function openCatalogNew(prefill){
     <label class="toggle-row"><span>⭐ Favorit — vis altid som hurtigt forslag</span><span class="switch"><input type="checkbox" id="nfFav"><span></span></span></label>
     <div class="field"><label>Kategori</label><div id="nfCat">${catPickerHTML(cat)}</div></div>
     <label class="toggle-row"><span>Læg også på ${esc(currentList().name)} nu</span><span class="switch"><input type="checkbox" id="nfAdd"><span></span></span></label>
-    <div class="btns"><button class="btn secondary" id="nfBack" type="button">‹ Tilbage</button><button class="btn" id="nfSave" type="button">Gem</button></div>
+    <div class="btns sticky-btns"><button class="btn secondary" id="nfBack" type="button">‹ Tilbage</button><button class="btn" id="nfSave" type="button">Gem</button></div>
   `, body => {
     let catTouched = false;
     wireCatPicker($('nfCat'), () => cat, name => { cat = name; catTouched = true; });
@@ -2219,7 +2233,7 @@ function openReorderLists(){
   const draw = () => state.lists.map((l, i) => `<div class="menu-item"><span class="e">${esc(l.icon)}</span><span class="t">${esc(l.name)}<small>${listItems(l.id).filter(x => !x.checked).length} varer</small></span>
       <button class="act" data-up="${i}" type="button" ${i === 0 ? 'disabled style="opacity:.3"' : ''}>↑</button>
       <button class="act" data-down="${i}" type="button" ${i === state.lists.length - 1 ? 'disabled style="opacity:.3"' : ''}>↓</button></div>`).join('');
-  openSheet('Lister', `<div class="menu-list" id="rlList">${draw()}</div><div class="btns"><button class="btn" id="rlNew" type="button">＋ Ny liste</button></div>`, body => {
+  openSheet('Lister', `<div class="menu-list" id="rlList">${draw()}</div><div class="btns sticky-btns"><button class="btn" id="rlNew" type="button">＋ Ny liste</button></div>`, body => {
     $('rlList').addEventListener('click', e => {
       const up = e.target.closest('[data-up]'), down = e.target.closest('[data-down]');
       const i = up ? +up.dataset.up : down ? +down.dataset.down : -1; if(i < 0) return;
