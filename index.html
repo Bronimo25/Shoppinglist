@@ -267,14 +267,17 @@
   :root[data-theme="dark"] .toast button{color:var(--accent-hover);}
 
   /* ---------- Login ---------- */
-  .auth{position:fixed;inset:0;z-index:100;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:1.5rem;}
-  .auth-card{width:100%;max-width:380px;}
-  .auth-logo{width:64px;height:64px;border-radius:16px;display:block;margin:0 auto 1rem;}
-  .auth h2{font-family:'Source Serif 4',Georgia,serif;text-align:center;font-size:1.7rem;margin:0 0 .3rem;}
-  .auth p.lead{text-align:center;color:var(--muted);margin:0 0 1.6rem;font-size:.93rem;}
-  .auth .forgot{text-align:center;margin-top:.9rem;}
+  .auth{position:fixed;inset:0;z-index:100;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:1.5rem;overflow-y:auto;}
+  .auth-card{width:100%;max-width:380px;background:var(--bg-alt);border:1px solid var(--line);border-radius:22px;padding:1.6rem 1.4rem;box-shadow:var(--shadow);}
+  .auth-logo{width:64px;height:64px;border-radius:16px;display:block;margin:0 auto;}
+  .auth-card h1{font-family:'Source Serif 4',Georgia,serif;font-size:1.8rem;font-weight:600;margin:.5rem 0 .2rem;text-align:center;}
+  .auth-card p{text-align:center;color:var(--muted);margin:0 0 1.2rem;font-size:.92rem;line-height:1.45;}
+  .auth-input{display:block;width:100%;height:46px;border:1.5px solid var(--line);border-radius:12px;background:var(--bg-alt);padding:0 .85rem;font-size:16px;margin-bottom:.6rem;outline:none;}
+  .auth-input:focus{border-color:var(--accent);}
+  .auth-btn{width:100%;flex:none;}
+  .auth-links{display:flex;justify-content:space-between;margin-top:.4rem;}
+  .auth .err{min-height:1.3rem;font-size:.86rem;color:var(--urgent);text-align:center;margin-top:.7rem;line-height:1.4;}
   .auth .err.ok{color:var(--positive);}
-  .auth .err{color:var(--urgent);font-size:.86rem;min-height:1.3em;margin:.2rem 0 .7rem;text-align:center;}
 
   @media (min-width:760px){
     .top-row,.progress{max-width:720px;margin-left:auto;margin-right:auto;}
@@ -286,28 +289,25 @@
 
 <!-- ---------- Login ---------- -->
 <div class="auth" id="auth">
-  <div class="auth-card">
+  <div class="auth-card" id="loginCard">
     <img class="auth-logo" src="icons/icon-192.png" alt="">
-    <h2>Indkøb</h2>
-    <p class="lead">Familiens fælles indkøbsliste. Log ind med samme konto som Budgetoverblik.</p>
-    <div class="field"><label for="authEmail">E-mail</label><input type="email" id="authEmail" autocomplete="username" inputmode="email"></div>
-    <div class="field"><label for="authPassword">Adgangskode</label><input type="password" id="authPassword" autocomplete="current-password"></div>
+    <h1>Indkøb</h1>
+    <p>Familiens fælles indkøbsliste. Log ind med samme konto som budget og cyklus. Første gang? Skriv din e-mail og en ny adgangskode og tryk "Opret konto".</p>
+    <input class="auth-input" id="authEmail" type="email" placeholder="E-mail" autocomplete="username" inputmode="email" aria-label="E-mail">
+    <input class="auth-input" id="authPassword" type="password" placeholder="Adgangskode" autocomplete="current-password" aria-label="Adgangskode">
+    <button class="btn auth-btn" id="authLoginBtn" type="button">Log ind</button>
+    <div class="auth-links"><button class="link-btn" id="authForgotBtn" type="button">Glemt adgangskode?</button><button class="link-btn" id="authSignupBtn" type="button">Opret konto</button></div>
     <div class="err" id="authError"></div>
-    <div class="btns">
-      <button class="btn secondary" id="authSignupBtn" type="button">Opret konto</button>
-      <button class="btn" id="authLoginBtn" type="button">Log ind</button>
-    </div>
-    <div class="forgot"><button class="link-btn" id="authForgotBtn" type="button">Glemt adgangskode?</button></div>
   </div>
   <!-- Ny adgangskode (vises når man kommer fra linket i nulstillings-mailen) -->
   <div class="auth-card hidden" id="recoveryCard">
     <img class="auth-logo" src="icons/icon-192.png" alt="">
-    <h2>Ny adgangskode</h2>
-    <p class="lead">Vælg en ny adgangskode til din konto. Den gælder også i Budgetoverblik.</p>
-    <div class="field"><label for="newPassword">Ny adgangskode</label><input type="password" id="newPassword" autocomplete="new-password" minlength="6"></div>
-    <div class="field"><label for="newPassword2">Gentag adgangskode</label><input type="password" id="newPassword2" autocomplete="new-password"></div>
+    <h1>Ny adgangskode</h1>
+    <p>Vælg en ny adgangskode til din konto. Den gælder også i budget og cyklus.</p>
+    <input class="auth-input" id="newPassword" type="password" placeholder="Ny adgangskode" autocomplete="new-password" minlength="6" aria-label="Ny adgangskode">
+    <input class="auth-input" id="newPassword2" type="password" placeholder="Gentag adgangskode" autocomplete="new-password" aria-label="Gentag adgangskode">
+    <button class="btn auth-btn" id="recoverySaveBtn" type="button">Gem ny adgangskode</button>
     <div class="err" id="recoveryError"></div>
-    <div class="btns"><button class="btn" id="recoverySaveBtn" type="button">Gem ny adgangskode</button></div>
   </div>
 </div>
 
@@ -2344,7 +2344,7 @@ if(!window.supabase || typeof window.supabase.createClient !== 'function'){
   sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
   const showRecovery = () => {
     $('auth').classList.remove('hidden'); $('app').classList.add('hidden');
-    document.querySelector('#auth .auth-card:not(#recoveryCard)').classList.add('hidden');
+    $('loginCard').classList.add('hidden');
     $('recoveryCard').classList.remove('hidden');
     setTimeout(() => $('newPassword').focus(), 100);
   };
@@ -2387,7 +2387,7 @@ if(!window.supabase || typeof window.supabase.createClient !== 'function'){
     recoveryMode = false;
     history.replaceState(null, '', location.pathname);
     $('recoveryCard').classList.add('hidden');
-    document.querySelector('#auth .auth-card:not(#recoveryCard)').classList.remove('hidden');
+    $('loginCard').classList.remove('hidden');
     booted = false; boot();
     showToast('Ny adgangskode gemt — du er logget ind');
   };
