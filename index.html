@@ -200,7 +200,10 @@
   .switch input:checked + span{background:var(--accent);}
   .switch input:checked + span::after{transform:translateX(20px);}
   .btns{display:flex;gap:.6rem;margin-top:.4rem;}
-  .btn.saved{background:var(--positive);transition:background .2s;}
+  .sheet-saved{font-size:.8rem;font-weight:600;color:var(--positive);opacity:0;transition:opacity .25s;}
+  .sheet-saved.show{opacity:1;}
+  .sheet.dragging{transition:none;}
+  .sheet-grip,.sheet-head{touch-action:none;}
   .sticky-btns{position:sticky;bottom:calc(-1.2rem - env(safe-area-inset-bottom));z-index:2;background:var(--bg);margin:0 -1.1rem calc(-1.2rem - env(safe-area-inset-bottom));padding:.7rem 1.1rem calc(.7rem + env(safe-area-inset-bottom));border-top:1px solid var(--line);}
   .btn{flex:1;height:50px;border-radius:14px;border:none;background:var(--accent);color:#fff;font-weight:600;font-size:1rem;}
   .btn:active{background:var(--accent-hover);}
@@ -346,7 +349,7 @@
 <div class="scrim" id="scrim"></div>
 <div class="sheet" id="sheet" role="dialog" aria-modal="true">
   <div class="sheet-grip"></div>
-  <div class="sheet-head"><h3 id="sheetTitle"></h3><button class="icon-btn" id="sheetClose" type="button" aria-label="Luk"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="sheet-head"><h3 id="sheetTitle"></h3><span class="sheet-saved" id="sheetSaved">✓ Gemt</span><button class="icon-btn" id="sheetClose" type="button" aria-label="Luk"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   <div class="sheet-body" id="sheetBody"></div>
 </div>
 <div class="toast" id="toast"><span id="toastText"></span><button id="toastAction" type="button"></button></div>
@@ -1399,6 +1402,7 @@ let sheetCleanup = null;
 function openSheet(title, html, onMount){
   if(typeof sheetCleanup === 'function'){ const c = sheetCleanup; sheetCleanup = null; c(); } // fx gem automatisk før næste ark
   $('toast').classList.remove('show');
+  $('sheetSaved').classList.remove('show');
   $('sheetTitle').textContent = title;
   $('sheetBody').innerHTML = html;
   $('sheetBody').scrollTop = 0;
@@ -1411,6 +1415,42 @@ function closeSheet(){
   sheetCleanup = null;
   if(document.activeElement && $('sheet').contains(document.activeElement)) document.activeElement.blur();
 }
+function flashSaved(){
+  const el = $('sheetSaved'); el.classList.add('show');
+  clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('show'), 1300);
+}
+// Træk arket ned i toppen (håndtaget/overskriften) for at lukke det
+(function(){
+  const sheet = $('sheet');
+  let y0 = null, dy = 0, t0 = 0;
+  const start = e => {
+    if(e.target.closest('#sheetClose')) return;
+    y0 = (e.touches ? e.touches[0] : e).clientY; dy = 0; t0 = Date.now();
+    sheet.classList.add('dragging');
+  };
+  const move = e => {
+    if(y0 === null) return;
+    dy = Math.max(0, (e.touches ? e.touches[0] : e).clientY - y0);
+    sheet.style.transform = `translateY(${dy}px)`;
+    $('scrim').style.opacity = String(Math.max(0, 1 - dy / 400));
+  };
+  const end = () => {
+    if(y0 === null) return;
+    y0 = null; sheet.classList.remove('dragging'); $('scrim').style.opacity = '';
+    const fast = dy > 40 && dy / Math.max(1, Date.now() - t0) > 0.5;
+    sheet.style.transform = '';
+    if(dy > 110 || fast) closeSheet();
+  };
+  for(const el of [document.querySelector('.sheet-grip'), document.querySelector('.sheet-head')]){
+    el.addEventListener('touchstart', start, {passive: true});
+    el.addEventListener('mousedown', start);
+  }
+  document.addEventListener('touchmove', move, {passive: true});
+  document.addEventListener('mousemove', move);
+  document.addEventListener('touchend', end);
+  document.addEventListener('touchcancel', end);
+  document.addEventListener('mouseup', end);
+})();
 $('scrim').addEventListener('click', closeSheet);
 $('sheetClose').addEventListener('click', closeSheet);
 document.addEventListener('keydown', e => { if(e.key === 'Escape') closeSheet(); });
@@ -1508,31 +1548,45 @@ function openCategoryEdit(id){
     <div class="field"><label for="cgName">Navn</label><input id="cgName" value="${c ? esc(c.name) : ''}" placeholder="fx Frugt til madpakker, Netto-varer" autocapitalize="sentences"></div>
     <div class="field"><label>Ikon</label>${emojiPickerHTML('cgEmoji', emoji)}</div>
     ${c ? `<div class="section-label">Hvis kategorien slettes</div>
-      <div class="field"><label for="cgMove">Flyt ${n} ${n === 1 ? 'vare' : 'varer'} til</label><select id="cgMove">${others.map(o => `<option${o === fallbackCategory() ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select></div>` : ''}
-    <div class="btns sticky-btns">${c ? `<button class="btn danger" id="cgDelete" type="button" ${others.length ? '' : 'disabled'}>Slet</button>` : ''}<button class="btn" id="cgSave" type="button">${c ? 'Gem' : 'Opret kategori'}</button></div>
+      <div class="field"><label for="cgMove">Flyt ${n} ${n === 1 ? 'vare' : 'varer'} til</label><select id="cgMove">${others.map(o => `<option${o === fallbackCategory() ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select></div>
+      <div class="btns sticky-btns"><button class="btn danger" id="cgDelete" type="button" ${others.length ? '' : 'disabled'}>Slet kategori</button></div>`
+      : '<div class="btns sticky-btns"><button class="btn" id="cgSave" type="button">Opret kategori</button></div>'}
   `, body => {
-    wireEmojiPicker('cgEmoji', e => { emoji = e; });
-    $('cgSave').addEventListener('click', async () => {
-      const name = capitalize($('cgName').value);
-      if(!name){ $('cgName').focus(); return; }
-      if(!c){ await createCategory(name, emoji); openCategories(); return; }
-      if(name !== c.name && state.categories.some(x => x.id !== c.id && x.name.toLowerCase() === name.toLowerCase())){ showToast(`"${name}" findes allerede`); return; }
+    if(!c){
+      wireEmojiPicker('cgEmoji', e => { emoji = e; });
+      const create = async () => { const name = capitalize($('cgName').value); if(!name){ $('cgName').focus(); return; } await createCategory(name, emoji); openCategories(); };
+      $('cgSave').addEventListener('click', create);
+      $('cgName').addEventListener('keydown', e => { if(e.key === 'Enter') create(); });
+      setTimeout(() => $('cgName').focus(), 280);
+      return;
+    }
+    // Eksisterende kategori: ikon gemmes med det samme, nyt navn når man er færdig med at skrive (varerne flyttes med)
+    let deleted = false;
+    const persist = async () => {
+      if(deleted || !$('cgName')) return;
+      const name = capitalize($('cgName').value) || c.name;
+      if(name === c.name && emoji === c.emoji) return;
+      if(name !== c.name && state.categories.some(x => x.id !== c.id && x.name.toLowerCase() === name.toLowerCase())){ showToast(`"${name}" findes allerede`); $('cgName').value = c.name; return; }
       const old = c.name;
       Object.assign(c, {name, emoji});
       enqueue({kind:'upsert', table:'shopping_categories', row: {...c}});
       if(name !== old) await moveCategoryItems(old, name);
-      saveCache(); render(); openCategories();
-    });
-    if($('cgDelete')) $('cgDelete').addEventListener('click', async () => {
+      saveCache(); render(); flashSaved();
+    };
+    wireEmojiPicker('cgEmoji', e => { emoji = e; persist(); });
+    $('cgName').addEventListener('blur', persist);
+    $('cgName').addEventListener('keydown', e => { if(e.key === 'Enter') e.target.blur(); });
+    $('cgDelete').addEventListener('click', async () => {
       const to = $('cgMove').value;
       if(!confirm(`Slet "${c.name}" og flyt varerne til "${to}"?`)) return;
-      if(!(await moveCategoryItems(c.name, to))) return;
+      deleted = true;
+      if(!(await moveCategoryItems(c.name, to))){ deleted = false; return; }
       state.categories = state.categories.filter(x => x.id !== c.id);
       enqueue({kind:'delete', table:'shopping_categories', id: c.id});
       saveCategoryPositions(); openCategories();
       showToast(`"${c.name}" slettet`);
     });
-    if(!c) setTimeout(() => $('cgName').focus(), 280);
+    return persist;
   });
 }
 
@@ -1604,14 +1658,24 @@ function openStoreEdit(id){
   openSheet(st ? 'Rediger butik' : 'Ny butik', `
     <div class="field"><label for="seName">Navn</label><input id="seName" value="${st ? esc(st.name) : ''}" placeholder="fx Lidl, Matas, Normal" autocapitalize="words"></div>
     <div class="field"><label>Ikon</label>${emojiPickerHTML('seEmoji', emoji, ['Steder & lejligheder'])}</div>
-    ${st ? '<p class="muted">Sletter du butikken, bliver dens varer liggende under "Hvor som helst".</p>' : ''}
-    <div class="btns sticky-btns">${st ? '<button class="btn danger" id="seDel" type="button">Slet</button>' : ''}<button class="btn" id="seSave" type="button">${st ? 'Gem' : 'Opret butik'}</button></div>
+    ${st ? '<p class="muted">Sletter du butikken, bliver dens varer liggende under "Hvor som helst".</p><div class="btns sticky-btns"><button class="btn danger" id="seDel" type="button">Slet butik</button></div>'
+         : '<div class="btns sticky-btns"><button class="btn" id="seSave" type="button">Opret butik</button></div>'}
   `, body => {
-    wireEmojiPicker('seEmoji', e => { emoji = e; });
-    $('seSave').addEventListener('click', async () => {
-      const name = capitalize($('seName').value); if(!name){ $('seName').focus(); return; }
-      if(!st){ createStore(name, emoji); render(); openStores(); return; }
-      if(name !== st.name && state.stores.some(x => x.id !== st.id && keyOf(x.name) === keyOf(name))){ showToast(`"${name}" findes allerede`); return; }
+    if(!st){
+      wireEmojiPicker('seEmoji', e => { emoji = e; });
+      const create = () => { const name = capitalize($('seName').value); if(!name){ $('seName').focus(); return; } createStore(name, emoji); render(); openStores(); };
+      $('seSave').addEventListener('click', create);
+      $('seName').addEventListener('keydown', e => { if(e.key === 'Enter') create(); });
+      setTimeout(() => $('seName').focus(), 280);
+      return;
+    }
+    // Eksisterende butik: ikon gemmes med det samme, nyt navn når man er færdig med at skrive
+    let deleted = false;
+    const persist = async () => {
+      if(deleted || !$('seName')) return;
+      const name = capitalize($('seName').value) || st.name;
+      if(name === st.name && emoji === st.emoji) return;
+      if(name !== st.name && state.stores.some(x => x.id !== st.id && keyOf(x.name) === keyOf(name))){ showToast(`"${name}" findes allerede`); $('seName').value = st.name; return; }
       const old = st.name;
       Object.assign(st, {name, emoji});
       enqueue({kind:'upsert', table:'shopping_stores', row: {...st}});
@@ -1622,10 +1686,14 @@ function openStoreEdit(id){
         const { error } = await sb.rpc('shopping_move_store', {old_name: old, new_name: name});
         if(error) showToast('Kunne ikke flytte varerne — er du online?');
       }
-      saveCache(); render(); openStores();
-    });
-    if($('seDel')) $('seDel').addEventListener('click', async () => {
+      saveCache(); render(); flashSaved();
+    };
+    wireEmojiPicker('seEmoji', e => { emoji = e; persist(); });
+    $('seName').addEventListener('blur', persist);
+    $('seName').addEventListener('keydown', e => { if(e.key === 'Enter') e.target.blur(); });
+    $('seDel').addEventListener('click', async () => {
       if(!confirm(`Slet butikken "${st.name}"? Varerne bliver liggende under "Hvor som helst".`)) return;
+      deleted = true;
       state.items.forEach(i => { if(i.store === st.name) i.store = null; });
       Object.values(state.catalog).forEach(c => { if(c.last_store === st.name) c.last_store = null; if(c.store_counts) delete c.store_counts[st.name]; });
       state.stores = state.stores.filter(x => x.id !== st.id);
@@ -1635,7 +1703,7 @@ function openStoreEdit(id){
       enqueue({kind:'delete', table:'shopping_stores', id: st.id});
       saveCache(); render(); openStores();
     });
-    if(!st) setTimeout(() => $('seName').focus(), 280);
+    return persist;
   });
 }
 
@@ -1655,7 +1723,7 @@ function openItemSheet(id){
     <div class="field"><label>Kategori</label><div id="fCat">${catPickerHTML(it.category)}</div></div>
     <div class="field"><label for="fList">Liste</label><select id="fList">${listOpts}</select></div>
     ${it.added_by ? `<p class="muted" style="text-align:center;margin:.2rem 0 .8rem;">Tilføjet af ${esc(it.added_by)}${it.created_at ? ' · ' + new Date(it.created_at).toLocaleDateString('da-DK', {day:'numeric', month:'short'}) : ''}</p>` : ''}
-    <div class="btns sticky-btns"><button class="btn danger" id="fDelete" type="button">Slet</button><button class="btn" id="fSave" type="button">Færdig</button></div>
+    <div class="btns sticky-btns"><button class="btn danger" id="fDelete" type="button">Slet vare</button></div>
   `, body => {
     let cat = it.category, store = it.store || null;
     // Gem automatisk: valg gemmes med det samme, tekst kort efter man holder op med at skrive
@@ -1674,8 +1742,7 @@ function openItemSheet(id){
       const storeChanged = changed.includes('store');
       updateItem(id, patch);
       if(storeChanged && store) rememberStore(name, store);
-      const btn = $('fSave');
-      if(btn){ btn.textContent = '✓ Gemt'; btn.classList.add('saved'); clearTimeout(btn._t); btn._t = setTimeout(() => { btn.textContent = 'Færdig'; btn.classList.remove('saved'); }, 1200); }
+      flashSaved();
     };
     const later = () => { clearTimeout(timer); timer = setTimeout(persist, 600); };
     wireCatPicker($('fCat'), () => cat, name => { cat = name; persist(); });
@@ -1686,7 +1753,6 @@ function openItemSheet(id){
     $('fList').addEventListener('change', persist);
     $('fDelete').addEventListener('click', () => { deleted = true; clearTimeout(timer); closeSheet(); deleteItem(id); });
     $('fPrices').addEventListener('click', () => { persist(); openPriceSheet($('fName').value || it.name, {qty: $('fQty').value || it.qty, itemId: id}); });
-    $('fSave').addEventListener('click', () => { persist(); closeSheet(); });
     body.querySelectorAll('input').forEach(i => i.addEventListener('keydown', e => { if(e.key === 'Enter'){ persist(); closeSheet(); } }));
     return persist; // kaldes når arket lukkes (✕, tryk udenfor, Escape)
   });
@@ -1698,27 +1764,41 @@ function openListSheet(listId){
   openSheet(l ? 'Rediger liste' : 'Ny liste', `
     <div class="field"><label for="lName">Navn</label><input id="lName" value="${l ? esc(l.name) : ''}" placeholder="fx Netto, Fest lørdag, Byggemarked" autocapitalize="sentences"></div>
     <div class="field"><label>Ikon</label>${emojiPickerHTML('lIcon', icon, ['Steder & lejligheder', 'Byg & have'])}</div>
-    <div class="btns sticky-btns">${l && state.lists.length > 1 ? '<button class="btn danger" id="lDelete" type="button">Slet liste</button>' : ''}<button class="btn" id="lSave" type="button">${l ? 'Gem' : 'Opret liste'}</button></div>
+    ${l ? (state.lists.length > 1 ? '<div class="btns sticky-btns"><button class="btn danger" id="lDelete" type="button">Slet liste</button></div>' : '')
+        : '<div class="btns sticky-btns"><button class="btn" id="lSave" type="button">Opret liste</button></div>'}
   `, body => {
-    wireEmojiPicker('lIcon', e => { icon = e; });
-    const save = () => {
-      const name = capitalize($('lName').value); if(!name){ $('lName').focus(); return; }
-      if(l){ Object.assign(l, {name, icon}); enqueue({kind:'upsert', table:'shopping_lists', row: {...l}}); saveCache(); render(); }
-      else createList(name, icon);
-      closeSheet();
+    if(!l){
+      wireEmojiPicker('lIcon', e => { icon = e; });
+      const create = () => { const name = capitalize($('lName').value); if(!name){ $('lName').focus(); return; } createList(name, icon); closeSheet(); };
+      $('lSave').addEventListener('click', create);
+      $('lName').addEventListener('keydown', e => { if(e.key === 'Enter') create(); });
+      setTimeout(() => $('lName').focus(), 280);
+      return;
+    }
+    // Eksisterende liste: gem automatisk
+    let deleted = false, timer = null;
+    const persist = () => {
+      clearTimeout(timer);
+      if(deleted || !$('lName')) return;
+      const name = capitalize($('lName').value) || l.name;
+      if(name === l.name && icon === l.icon) return;
+      Object.assign(l, {name, icon}); enqueue({kind:'upsert', table:'shopping_lists', row: {...l}}); saveCache(); render(); flashSaved();
     };
-    $('lSave').addEventListener('click', save);
-    $('lName').addEventListener('keydown', e => { if(e.key === 'Enter') save(); });
+    wireEmojiPicker('lIcon', e => { icon = e; persist(); });
+    $('lName').addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(persist, 600); });
+    $('lName').addEventListener('blur', persist);
+    $('lName').addEventListener('keydown', e => { if(e.key === 'Enter') closeSheet(); });
     if($('lDelete')) $('lDelete').addEventListener('click', () => {
       const n = listItems(l.id).length;
-      if(!confirm(`Slet listen "${l.name}"${n ? ` og dens ${n} varer` : ''}?`)) return;
+      if(!confirm(`Slet listen "${l.name}"${n ? ` og dens ${n} varer` : ''}? Den kan genskabes fra papirkurven i 15 dage.`)) return;
+      deleted = true;
       state.lists = state.lists.filter(x => x.id !== l.id);
       state.items = state.items.filter(i => i.list_id !== l.id);
       enqueue({kind:'delete', table:'shopping_lists', id: l.id});
       if(state.currentListId === l.id) state.currentListId = state.lists[0]?.id;
       saveCache(); render(); closeSheet();
     });
-    if(!l) setTimeout(() => $('lName').focus(), 280);
+    return persist;
   });
 }
 
@@ -1868,19 +1948,34 @@ function openTemplateEditor(t){
     <input class="search" id="tSearch" type="search" placeholder="Søg, fx hakket, ost, tortilla… eller skriv en ny vare" autocomplete="off">
     <div class="menu-list pick-list" id="tPick">${pickHTML()}</div>
     <div class="btns sticky-btns">
-      ${t ? '<button class="btn danger small" id="tDel" type="button">Slet</button>' : ''}
-      <button class="btn secondary small" id="tFromList" type="button">＋ Fra listen</button>
-      <button class="btn" id="tSave" type="button">Gem</button>
+      ${t ? '<button class="btn danger" id="tDel" type="button">Slet</button>' : ''}
+      <button class="btn secondary${t ? '' : ' small'}" id="tFromList" type="button">＋ Fra listen</button>
+      ${t ? '' : '<button class="btn" id="tSave" type="button">Gem</button>'}
     </div>
   `, body => {
-    const refresh = () => { $('tSel').innerHTML = selHTML(); $('tPick').innerHTML = pickHTML(); $('tCount').textContent = sel.length; };
+    // Eksisterende skabelon gemmes automatisk ved hver ændring
+    let deleted = false, timer = null;
+    const persist = () => {
+      clearTimeout(timer);
+      if(!t || deleted || !$('tName')) return;
+      const name = capitalize($('tName').value) || t.name;
+      if(!sel.length) return; // en tom skabelon gemmes ikke
+      const same = name === t.name && icon === t.icon && JSON.stringify(sel) === JSON.stringify(t.items || []);
+      if(same) return;
+      Object.assign(t, {name, icon, items: sel.map(x => ({...x}))});
+      enqueue({kind:'upsert', table:'shopping_templates', row: {...t}}); saveCache(); flashSaved();
+    };
+    const later = () => { clearTimeout(timer); timer = setTimeout(persist, 600); };
+    const refresh = () => { $('tSel').innerHTML = selHTML(); $('tPick').innerHTML = pickHTML(); $('tCount').textContent = sel.length; persist(); };
     const toggleKey = key => {
       const k = inSel(key);
       if(k >= 0) sel.splice(k, 1);
       else { const c = state.catalog[key]; sel.push({name: c.name, qty: c.last_qty || '', category: c.category}); }
       refresh();
     };
-    wireEmojiPicker('tIcon', e => { icon = e; });
+    wireEmojiPicker('tIcon', e => { icon = e; persist(); });
+    $('tName').addEventListener('input', later);
+    $('tName').addEventListener('blur', persist);
     $('tSearch').addEventListener('input', e => { q = keyOf(e.target.value); $('tPick').innerHTML = pickHTML(); });
     $('tSearch').addEventListener('keydown', e => {
       if(e.key !== 'Enter') return; e.preventDefault();
@@ -1898,19 +1993,20 @@ function openTemplateEditor(t){
       if(q){ $('tSearch').value = ''; q = ''; $('tPick').innerHTML = pickHTML(); $('tSearch').focus(); }
     });
     $('tSel').addEventListener('click', e => { const rm = e.target.closest('[data-rm]'); if(rm){ sel.splice(+rm.dataset.rm, 1); refresh(); } });
-    $('tSel').addEventListener('input', e => { const qi = e.target.closest('[data-qk]'); if(qi) sel[+qi.dataset.qk].qty = qi.value.trim(); });
+    $('tSel').addEventListener('input', e => { const qi = e.target.closest('[data-qk]'); if(qi){ sel[+qi.dataset.qk].qty = qi.value.trim(); later(); } });
     $('tFromList').addEventListener('click', () => {
       let n = 0;
       listItems(currentList().id).filter(i => !i.checked).forEach(i => { if(inSel(keyOf(i.name)) < 0){ sel.push({name: i.name, qty: i.qty, category: i.category}); n++; } });
       refresh(); showToast(n ? `${n} varer fra listen tilføjet` : 'Alt fra listen er allerede med');
     });
     if($('tDel')) $('tDel').addEventListener('click', () => {
-      if(!confirm(`Slet skabelonen "${t.name}"?`)) return;
+      if(!confirm(`Slet skabelonen "${t.name}"? Den kan genskabes fra papirkurven i 15 dage.`)) return;
+      deleted = true;
       state.templates = state.templates.filter(x => x.id !== t.id);
       enqueue({kind:'delete', table:'shopping_templates', id: t.id}); saveCache();
       openTemplates();
     });
-    $('tSave').addEventListener('click', () => {
+    if($('tSave')) $('tSave').addEventListener('click', () => {
       const name = capitalize($('tName').value);
       if(!name){ $('tName').focus(); body.scrollTo({top: 0, behavior: 'smooth'}); showToast('Giv skabelonen et navn'); return; }
       if(!sel.length){ showToast('Vælg mindst én vare'); $('tSearch').focus(); return; }
@@ -1921,6 +2017,7 @@ function openTemplateEditor(t){
       openTemplates();
     });
     if(!t) setTimeout(() => $('tName').focus(), 280);
+    return persist;
   });
 }
 
