@@ -759,6 +759,9 @@ function rememberStore(name, store){
   enqueue({kind:'upsert', table:'shopping_catalog', row: {...c}});
 }
 
+// Antal når man ikke selv skriver et: standard-antal på den faste vare, ellers det man købte sidst
+const qtyFor = c => (c && (c.default_qty || c.last_qty)) || '';
+
 function rememberInCatalog(item){
   const k = keyOf(item.name);
   const prev = state.catalog[k];
@@ -769,6 +772,7 @@ function rememberInCatalog(item){
     use_count: (prev ? prev.use_count : 0) + 1,
     favorite: prev ? prev.favorite : false,
     store_counts: prev ? (prev.store_counts || {}) : {},
+    default_qty: prev ? (prev.default_qty || '') : '',
     last_store: prev ? (prev.last_store || null) : null,
     last_used: nowIso(),
   };
@@ -794,6 +798,7 @@ function addItem({name, qty = '', urgent = false, category, note = '', price = n
   }
   const cat = category || guessCategory(name);
   const known = state.catalog[keyOf(name)];
+  if(!qty) qty = qtyFor(known);
   const row = {
     id: uuid(), list_id, name, qty, category: cat, note, urgent,
     price: price ?? (known ? known.last_price : null),
@@ -1350,7 +1355,7 @@ $('main').addEventListener('click', e => {
   const quick = e.target.closest('[data-quick]');
   if(quick){
     const c = state.catalog[quick.dataset.quick];
-    if(c) addItem({name: c.name, qty: c.last_qty || '', category: c.category});
+    if(c) addItem({name: c.name, category: c.category});
     return;
   }
   const g = e.target.closest('[data-group]');
@@ -1632,15 +1637,55 @@ function openCategoryEdit(id){
 }
 
 // Skift kategori for en fast vare (og samme vare på listerne)
-function openCatalogCategory(key){
+// Rediger fast vare: standard antal, favorit, kategori og foretrukken butik (gemmer automatisk)
+function openCatalogEdit(key){
   const c = state.catalog[key]; if(!c) return;
-  openSheet(c.name, `<p class="muted" style="margin-top:0;">Vælg kategori. Varen havner her fremover, også når den tilføjes igen.</p><div id="ccPick">${catPickerHTML(c.category)}</div>`, body => {
-    wireCatPicker($('ccPick'), () => c.category, name => {
-      c.category = name; enqueue({kind:'upsert', table:'shopping_catalog', row: {...c}});
-      state.items.filter(i => keyOf(i.name) === key && i.category !== name).forEach(i => { i.category = name; enqueue({kind:'upsert', table:'shopping_items', row: {...i}}); });
-      saveCache(); render(); openCatalog();
-      showToast(`${c.name} → ${name}`);
+  let cat = c.category, store = suggestStore(c.name);
+  const best = bestSummary(key);
+  openSheet(c.name, `
+    <div class="field"><label for="ceQty">Standard antal</label>
+      <div class="stepper"><button type="button" data-step="-1">−</button><input id="ceQty" value="${esc(c.default_qty || '')}" placeholder="${c.last_qty ? 'sidst ' + esc(c.last_qty) : 'fx 2 l, 10 stk'}"><button type="button" data-step="1">+</button></div>
+      <small class="muted">Bruges når varen lægges på listen uden antal. Tom = det antal I købte sidst${c.last_qty ? ' (' + esc(c.last_qty) + ')' : ''}.</small></div>
+    <label class="toggle-row"><span>⭐ Favorit</span><span class="switch"><input type="checkbox" id="ceFav"${c.favorite ? ' checked' : ''}><span></span></span></label>
+    <div class="field"><label>Plejer at blive købt i</label><div id="ceStore">${storePickerHTML(store)}</div></div>
+    <button type="button" class="price-card" id="cePrices"><span class="e">🏷</span><span class="t"><b>Billigste pris</b><small>${best || 'Notér pris og kilopris — set eller købt'}</small></span><span class="r">›</span></button>
+    <div class="field"><label>Kategori</label><div id="ceCat">${catPickerHTML(cat)}</div></div>
+    <p class="muted" style="text-align:center;margin:.2rem 0 .8rem;">Købt ${c.use_count}×${c.last_used ? ' · sidst ' + new Date(c.last_used).toLocaleDateString('da-DK', {day:'numeric', month:'short'}) : ''}</p>
+    <div class="btns sticky-btns"><button class="btn danger" id="ceDel" type="button">Fjern fra faste varer</button></div>
+  `, body => {
+    let timer = null, deleted = false;
+    const persist = () => {
+      clearTimeout(timer);
+      if(deleted || !$('ceQty') || !state.catalog[key]) return;
+      const qty = $('ceQty').value.trim(), fav = $('ceFav').checked;
+      const catChanged = cat !== c.category;
+      if(qty === (c.default_qty || '') && fav === !!c.favorite && !catChanged) return;
+      Object.assign(c, {default_qty: qty, favorite: fav, category: cat});
+      enqueue({kind:'upsert', table:'shopping_catalog', row: {...c}});
+      if(catChanged) state.items.filter(i => keyOf(i.name) === key && i.category !== cat).forEach(i => { i.category = cat; enqueue({kind:'upsert', table:'shopping_items', row: {...i}}); });
+      saveCache(); render(); flashSaved();
+    };
+    $('ceQty').addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(persist, 600); });
+    $('ceQty').addEventListener('blur', persist);
+    body.querySelectorAll('[data-step]').forEach(b => b.addEventListener('click', () => { $('ceQty').value = bumpQty($('ceQty').value || c.last_qty || '', Number(b.dataset.step)); persist(); }));
+    $('ceFav').addEventListener('change', persist);
+    wireCatPicker($('ceCat'), () => cat, name => { cat = name; persist(); });
+    // Foretrukken butik: gør den til den mest brugte, så den vælges automatisk næste gang
+    wireStorePicker($('ceStore'), name => {
+      const counts = c.store_counts || {};
+      if(name){ c.store_counts = {...counts, [name]: Math.max(0, ...Object.values(counts)) + 1}; c.last_store = name; }
+      else { c.store_counts = {}; c.last_store = null; }
+      enqueue({kind:'upsert', table:'shopping_catalog', row: {...c}}); saveCache(); flashSaved();
     });
+    $('cePrices').addEventListener('click', () => { persist(); openPriceSheet(c.name, {qty: qtyFor(c)}); });
+    $('ceDel').addEventListener('click', () => {
+      deleted = true;
+      const copy = {...c};
+      delete state.catalog[key]; enqueue({kind:'delete', table:'shopping_catalog', id: key}); saveCache(); render();
+      closeSheet();
+      showToast(`${copy.name} fjernet fra faste varer`, 'Fortryd', () => { state.catalog[key] = copy; enqueue({kind:'upsert', table:'shopping_catalog', row: copy}); saveCache(); render(); });
+    });
+    return persist;
   });
 }
 
@@ -2022,7 +2067,7 @@ function openTemplateEditor(t){
     const toggleKey = key => {
       const k = inSel(key);
       if(k >= 0) sel.splice(k, 1);
-      else { const c = state.catalog[key]; sel.push({name: c.name, qty: c.last_qty || '', category: c.category}); }
+      else { const c = state.catalog[key]; sel.push({name: c.name, qty: qtyFor(c), category: c.category}); }
       refresh();
     };
     wireEmojiPicker('tIcon', e => { icon = e; persist(); });
@@ -2097,11 +2142,11 @@ function openCatalogNew(prefill){
       if(!name){ $('nfName').focus(); return; }
       const k = keyOf(name);
       const prev = state.catalog[k];
-      const row = {name_key: k, name, category: cat, last_qty: $('nfQty').value.trim(), last_price: prev ? prev.last_price : null,
+      const row = {name_key: k, name, category: cat, default_qty: $('nfQty').value.trim(), last_qty: prev ? prev.last_qty || '' : '', store_counts: prev ? prev.store_counts || {} : {}, last_store: prev ? prev.last_store || null : null, last_price: prev ? prev.last_price : null,
         use_count: prev ? prev.use_count : 0, favorite: $('nfFav').checked || (prev ? prev.favorite : false), last_used: nowIso()};
       state.catalog[k] = row;
       enqueue({kind:'upsert', table:'shopping_catalog', row});
-      if($('nfAdd').checked) addItem({name, qty: row.last_qty, category: cat});
+      if($('nfAdd').checked) addItem({name, category: cat});
       saveCache(); render();
       showToast(prev ? `${name} opdateret` : `${name} er nu en fast vare`);
       openCatalog();
@@ -2307,7 +2352,7 @@ function openFavorites(){
     for(const c of favs){
       if(c.category !== last){ html += `<div class="pick-head">${catEmoji(c.category)} ${esc(c.category)}</div>`; last = c.category; }
       const is = on.has(c.name_key);
-      html += `<button type="button" class="menu-item pick-row${is ? ' picked' : ''}" data-fk="${esc(c.name_key)}"><span class="pick-box">${is ? '✓' : ''}</span><span class="t">${esc(c.name)}</span>${c.last_qty ? `<span class="r">${esc(c.last_qty)}</span>` : ''}</button>`;
+      html += `<button type="button" class="menu-item pick-row${is ? ' picked' : ''}" data-fk="${esc(c.name_key)}"><span class="pick-box">${is ? '✓' : ''}</span><span class="t">${esc(c.name)}</span>${qtyFor(c) ? `<span class="r">${esc(qtyFor(c))}</span>` : ''}</button>`;
     }
     return html + '</div>';
   };
@@ -2318,7 +2363,7 @@ function openFavorites(){
       const c = state.catalog[r.dataset.fk]; if(!c) return;
       const existing = state.items.find(i => i.list_id === list.id && !i.checked && keyOf(i.name) === c.name_key);
       if(existing) deleteItem(existing.id, true);
-      else addItem({name: c.name, qty: c.last_qty || '', category: c.category});
+      else addItem({name: c.name, category: c.category});
       const y = $('sheetBody').scrollTop; $('favList').innerHTML = draw(); $('sheetBody').scrollTop = y;
     });
     $('favAll').addEventListener('click', openCatalog);
@@ -2347,12 +2392,12 @@ function openCatalog(){
   };
   const rowHTML = c => `<div class="menu-item" data-k="${esc(c.name_key)}">
         <button class="act${c.favorite ? ' on' : ''}" data-fav type="button" aria-label="Favorit">${c.favorite ? '★' : '☆'}</button>
-        <span class="t" data-ccat>${esc(c.name)}<small>${catEmoji(c.category)} ${esc(c.category)} ✎ · købt ${c.use_count}×${bestSummary(c.name_key) ? ' · 🏷 ' + bestSummary(c.name_key) : c.last_price != null ? ' · ' + kr(Number(c.last_price)) : ''}</small></span>
+        <span class="t" data-ccat>${esc(c.name)}<small>${catEmoji(c.category)} ${esc(c.category)}${c.default_qty ? ' · ' + esc(c.default_qty) : c.last_qty ? ' · sidst ' + esc(c.last_qty) : ''} · købt ${c.use_count}×${bestSummary(c.name_key) ? ' · 🏷 ' + bestSummary(c.name_key) : c.last_price != null ? ' · ' + kr(Number(c.last_price)) : ''}</small></span>
         <button class="act" data-cprice type="button" aria-label="Priser">🏷</button>
         <button class="act" data-cdel type="button" aria-label="Glem vare">🗑</button>
         <button class="btn small" data-cadd type="button">＋</button></div>`;
   openSheet('Faste varer', `
-    <p class="muted" style="margin-top:0;">Sorteret efter kategori med ⭐ favoritter øverst. Favoritter åbnes også med ⭐-knappen ved tilføj-feltet. Tryk på navnet for at skifte kategori. Tryk ＋ for at lægge på <b>${esc(list.name)}</b>.</p>
+    <p class="muted" style="margin-top:0;">Sorteret efter kategori med ⭐ favoritter øverst. Favoritter åbnes også med ⭐-knappen ved tilføj-feltet. Tryk på navnet for at rette standard antal, kategori og butik. Tryk ＋ for at lægge på <b>${esc(list.name)}</b>.</p>
     <div class="btns" style="margin:0 0 .8rem;"><button class="btn" id="cNew" type="button">＋ Ny fast vare</button></div>
     <input class="search" id="cSearch" type="search" placeholder="Søg…">
     <div class="menu-list pick-list" id="cList">${draw()}</div>
@@ -2362,8 +2407,8 @@ function openCatalog(){
     $('cList').addEventListener('click', e => {
       const row = e.target.closest('[data-k]'); if(!row) return;
       const c = state.catalog[row.dataset.k]; if(!c) return;
-      if(e.target.closest('[data-cprice]')){ openPriceSheet(c.name, {qty: c.last_qty}); return; }
-      if(e.target.closest('[data-ccat]')){ openCatalogCategory(c.name_key); return; }
+      if(e.target.closest('[data-cprice]')){ openPriceSheet(c.name, {qty: qtyFor(c)}); return; }
+      if(e.target.closest('[data-ccat]')){ openCatalogEdit(c.name_key); return; }
       if(e.target.closest('[data-fav]')){ c.favorite = !c.favorite; enqueue({kind:'upsert', table:'shopping_catalog', row: {...c}}); saveCache(); $('cList').innerHTML = draw(); render(); }
       else if(e.target.closest('[data-cdel]')){
         const copy = {...c};
@@ -2373,7 +2418,7 @@ function openCatalog(){
           if($('cList')) $('cList').innerHTML = draw();
         });
       }
-      else if(e.target.closest('[data-cadd]')){ addItem({name: c.name, qty: c.last_qty || '', category: c.category}); showToast(`${c.name} tilføjet til ${list.name}`); }
+      else if(e.target.closest('[data-cadd]')){ addItem({name: c.name, category: c.category}); showToast(`${c.name} tilføjet til ${list.name}`); }
     });
   });
 }
