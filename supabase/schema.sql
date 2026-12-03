@@ -162,3 +162,18 @@ select cron.schedule('indkob-trash-purge', '17 3 * * *', $$delete from public.sh
 --   samler hændelser fra samme person og sender til alle andres telefoner.
 -- shopping_push_config: VAPID-nøgler (laves af funktionen selv, kun service role kan læse).
 -- Gamle hændelser ryddes dagligt (pg_cron 'indkob-push-events-purge').
+
+-- Butikker (migration "indkob_stores"): sektioner pr. butik på listen
+create table public.shopping_stores (
+  id uuid primary key default gen_random_uuid(),
+  name text not null unique,
+  emoji text not null default '🏪',
+  position int not null default 0,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+-- (RLS: allowed users; realtime; replica identity full — som de andre tabeller)
+alter table public.shopping_items add column store text;                                   -- butikkens navn, null = hvor som helst
+alter table public.shopping_catalog add column store_counts jsonb not null default '{}';   -- {"Rema 1000": 3, ...} — hvor varen plejer at blive købt
+alter table public.shopping_catalog add column last_store text;
+-- shopping_move_store(old_name, new_name): omdøb/slet butik og flyt varer + hukommelse med
