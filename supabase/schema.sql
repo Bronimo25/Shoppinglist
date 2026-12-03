@@ -181,3 +181,7 @@ alter table public.shopping_catalog add column last_store text;
 -- Butikslogoer (migration "indkob_store_domain"): hjemmeside pr. butik. Kendte butikkers logoer ligger i
 -- icons/stores/<domæne>.png; andre hentes som favicon fra hjemmesiden, emoji bruges hvis der ikke er et logo.
 alter table public.shopping_stores add column domain text;
+
+-- Kurven ryddes ved midnat (migration "indkob_clear_basket_daily"): sletter afkrydsede varer fra før i dag (dansk tid).
+-- pg_cron 'indkob-clear-basket' kører hver time (minut 2), så sommer-/vintertid håndteres automatisk.
+-- Varer der ryddes fra kurven kommer ikke i papirkurven (de er købt).
