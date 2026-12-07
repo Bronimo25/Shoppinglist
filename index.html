@@ -110,6 +110,10 @@
   .sub{font-size:.74rem;color:var(--muted);margin-top:.05rem;line-height:1.25;word-break:break-word;}
   .qty{flex:none;font-size:.76rem;font-weight:600;background:var(--accent-soft);color:var(--accent-hover);border-radius:7px;padding:.12rem .42rem;font-variant-numeric:tabular-nums;max-width:7.5rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
   .item.done .qty{background:var(--line);color:var(--muted);}
+  /* Antal foran varenavnet: "2 l Mælk" — nemmere at se hvor mange man skal tage */
+  .qty.lead{display:inline-block;vertical-align:baseline;overflow:visible;line-height:1.3;margin-right:.45rem;font-size:.82rem;padding:.08rem .45rem;max-width:9rem;}
+  .item.done .qty.lead{text-decoration:none;}
+  body.shopping .qty.lead{font-size:.95rem;padding:.12rem .5rem;}
   .urgent-tag{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--urgent);margin-right:.4rem;vertical-align:middle;position:relative;top:-1px;}
   .who{flex:none;width:20px;height:20px;border-radius:50%;background:var(--line);color:var(--muted);font-size:.66rem;font-weight:700;display:grid;place-items:center;}
   .edit-btn{flex:none;width:32px;height:32px;border:none;background:none;border-radius:10px;display:grid;place-items:center;color:var(--muted);}
@@ -150,7 +154,9 @@
   .basket-head{display:flex;align-items:center;gap:.5rem;margin:0 .2rem .5rem;}
   .basket-head button.toggle{border:none;background:none;padding:.3rem 0;font-weight:600;color:var(--muted);font-size:.9rem;display:flex;align-items:center;gap:.35rem;}
   .basket-head .spacer{flex:1;}
-  .basket-hint{font-weight:500;font-size:.72rem;color:var(--muted);opacity:.8;margin-left:.3rem;}
+  .basket-hint{display:block;font-weight:500;font-size:.7rem;color:var(--muted);opacity:.8;margin-top:.05rem;}
+  .basket-head button.toggle{flex-wrap:wrap;text-align:left;}
+  .basket-head button.toggle .basket-hint{flex-basis:100%;padding-left:.95rem;}
   .link-btn{border:none;background:none;color:var(--accent);font-weight:600;font-size:.88rem;padding:.4rem .2rem;}
   .link-btn.danger{color:var(--urgent);}
 
@@ -1060,10 +1066,10 @@ function itemHTML(it){
   return `<div class="item${it.checked ? ' done' : ''}" data-id="${it.id}">
     <span class="check">${ICON_CHECK}</span>
     <div class="item-body">
-      <div class="name">${it.urgent && !it.checked ? '<span class="urgent-tag" title="Vigtig"></span>' : ''}${esc(it.name)}</div>
+      <div class="name">${it.urgent && !it.checked ? '<span class="urgent-tag" title="Vigtig"></span>' : ''}${it.qty ? `<span class="qty lead">${esc(it.qty)}</span>` : ''}${esc(it.name)}</div>
       ${subs.length ? `<div class="sub">${subs.join(' · ')}</div>` : ''}
     </div>
-    ${it.qty ? `<span class="qty">${esc(it.qty)}</span>` : ''}${who}
+    ${who}
     <button class="edit-btn" data-edit="${it.id}" type="button" aria-label="Rediger ${esc(it.name)}">${ICON_EDIT}</button>
   </div>`;
 }
