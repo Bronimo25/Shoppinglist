@@ -2,6 +2,7 @@
 <html lang="da">
 <head>
 <meta charset="UTF-8">
+<script>/* Altid https, når siden har et certifikat: Face ID (passkeys) virker kun på sikre sider */if(location.protocol==="http:"&&!/^(localhost|127\.)/.test(location.hostname))fetch("https://"+location.host+"/",{mode:"no-cors",cache:"no-store"}).then(function(){location.replace("https:"+location.href.slice(5))},function(){});</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>Indkøb</title>
 <link rel="manifest" href="manifest.json">
@@ -1948,7 +1949,7 @@ function openMenu(){
       if(m === 'help') openHelp();
       if(m === 'trash') openTrash();
       if(m === 'push') openPush();
-      if(m === 'logout') sb.auth.signOut().then(() => { localStorage.removeItem('indkob-cache'); location.reload(); });
+      if(m === 'logout') sb.auth.signOut({ scope: 'local' }).then(() => { localStorage.removeItem('indkob-cache'); location.reload(); });
     }));
   });
 }
@@ -2536,7 +2537,7 @@ async function boot(){
   loadCache(); render();
   const { data: name, error } = await sb.rpc('my_display_name');
   if(!error){
-    if(!name){ await sb.auth.signOut(); booted = false; showAuth('Din konto har ikke adgang endnu. Bed om at blive tilføjet til familien.'); return; }
+    if(!name){ await sb.auth.signOut({ scope: 'local' }); booted = false; showAuth('Din konto har ikke adgang endnu. Bed om at blive tilføjet til familien.'); return; }
     state.me = name; ls.set('indkob-me', name);
     if(window.BronimoPasskey) BronimoPasskey.offer(sb);
   }
