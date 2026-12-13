@@ -1,4 +1,4 @@
-const CACHE_NAME = 'indkob-v5';
+const CACHE_NAME = 'indkob-v6';
 const SHELL_FILES = [
   './',
   './index.html',
@@ -13,7 +13,8 @@ const SHELL_FILES = [
   './icons/stores/bilka.dk.png',
   './icons/stores/jysk.dk.png',
   './icons/stores/harald-nyborg.dk.png',
-  'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js'
+  './passkey.js',
+  'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js'
 ];
 
 self.addEventListener('install', event => {
