@@ -1,4 +1,4 @@
-const CACHE_NAME = 'indkob-v7';
+const CACHE_NAME = 'indkob-v8';
 const SHELL_FILES = [
   './',
   './index.html',
