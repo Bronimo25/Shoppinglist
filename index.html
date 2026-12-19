@@ -46,6 +46,26 @@
     --sheet-shadow:0 -8px 30px rgba(0,0,0,.5);
     color-scheme: dark;
   }
+  /* Farvetemaer (Runes ønske 19. dec): vælges under ☰ → Udseende, gemmes pr. telefon. Terrakotta er standard. */
+  :root[data-palette="hav"]{--bg:#F2F6F9;--accent:#2F7FB8;--accent-hover:#256A9C;--accent-soft:#DCEAF4;--line:#DFE7EE;}
+  @media (prefers-color-scheme: dark){ :root[data-palette="hav"]:not([data-theme="light"]){--bg:#1D2329;--bg-alt:#262E36;--accent:#5DA6DB;--accent-hover:#7DB9E4;--accent-soft:#22384A;--line:#36414C;} }
+  :root[data-palette="hav"][data-theme="dark"]{--bg:#1D2329;--bg-alt:#262E36;--accent:#5DA6DB;--accent-hover:#7DB9E4;--accent-soft:#22384A;--line:#36414C;}
+  :root[data-palette="skov"]{--bg:#F3F6F1;--accent:#3E8E5E;--accent-hover:#2F774C;--accent-soft:#DDEEDF;--line:#E0E7DC;}
+  @media (prefers-color-scheme: dark){ :root[data-palette="skov"]:not([data-theme="light"]){--bg:#1E2420;--bg-alt:#272F29;--accent:#69B887;--accent-hover:#86C89F;--accent-soft:#24392B;--line:#37423A;} }
+  :root[data-palette="skov"][data-theme="dark"]{--bg:#1E2420;--bg-alt:#272F29;--accent:#69B887;--accent-hover:#86C89F;--accent-soft:#24392B;--line:#37423A;}
+  :root[data-palette="lavendel"]{--bg:#F6F4FA;--accent:#7B61C9;--accent-hover:#664DB3;--accent-soft:#E8E1F7;--line:#E6E1EF;}
+  @media (prefers-color-scheme: dark){ :root[data-palette="lavendel"]:not([data-theme="light"]){--bg:#221F2A;--bg-alt:#2C2836;--accent:#A08BE6;--accent-hover:#B5A4EC;--accent-soft:#352D4D;--line:#3F3A4B;} }
+  :root[data-palette="lavendel"][data-theme="dark"]{--bg:#221F2A;--bg-alt:#2C2836;--accent:#A08BE6;--accent-hover:#B5A4EC;--accent-soft:#352D4D;--line:#3F3A4B;}
+  :root[data-palette="rosa"]{--bg:#FAF4F5;--accent:#C9567F;--accent-hover:#B0446B;--accent-soft:#F5DFE7;--line:#EFE2E6;}
+  @media (prefers-color-scheme: dark){ :root[data-palette="rosa"]:not([data-theme="light"]){--bg:#2A1F23;--bg-alt:#35292E;--accent:#E5819F;--accent-hover:#EC9BB3;--accent-soft:#4A2C37;--line:#4A3A40;} }
+  :root[data-palette="rosa"][data-theme="dark"]{--bg:#2A1F23;--bg-alt:#35292E;--accent:#E5819F;--accent-hover:#EC9BB3;--accent-soft:#4A2C37;--line:#4A3A40;}
+  :root[data-palette="skifer"]{--bg:#F4F5F7;--accent:#3D4652;--accent-hover:#2C333C;--accent-soft:#E2E5EA;--line:#E3E6EA;}
+  @media (prefers-color-scheme: dark){ :root[data-palette="skifer"]:not([data-theme="light"]){--bg:#1C1E21;--bg-alt:#25282C;--accent:#64748A;--accent-hover:#7A8AA0;--accent-soft:#33383F;--line:#3A3E44;} }
+  :root[data-palette="skifer"][data-theme="dark"]{--bg:#1C1E21;--bg-alt:#25282C;--accent:#64748A;--accent-hover:#7A8AA0;--accent-soft:#33383F;--line:#3A3E44;}
+  .palettes{display:grid;grid-template-columns:repeat(2,1fr);gap:.5rem;margin-bottom:1rem;}
+  .palettes button{display:flex;align-items:center;gap:.5rem;min-height:48px;padding:.4rem .6rem;border:1px solid var(--line);background:var(--bg-alt);border-radius:14px;font-size:.9rem;font-weight:500;}
+  .palettes button.on{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink) inset;font-weight:700;}
+  .palettes .sw{width:24px;height:24px;border-radius:50%;flex:none;box-shadow:0 0 0 2px var(--bg-alt),0 0 0 3px rgba(0,0,0,.08);}
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
   html,body{margin:0;background:var(--bg);color:var(--ink);font-family:'Inter',system-ui,sans-serif;font-size:16px;}
   html,body{overscroll-behavior-y:none;touch-action:manipulation;} /* ingen dobbelttryk-zoom (og ingen forsinkelse på tryk) */ /* ingen iOS-elastik på hele siden — træk-for-at-opdatere klarer det */
@@ -2513,6 +2533,7 @@ function openMenu(){
       <button data-theme-set="light" class="${theme === 'light' ? 'on' : ''}">Lys</button>
       <button data-theme-set="dark" class="${theme === 'dark' ? 'on' : ''}">Mørk</button>
     </div>
+    <div class="palettes" id="paletteGrid">${PALETTES.map(([k, n, c]) => `<button type="button" data-palette-set="${k}" class="${(ls.get('indkob-palette', 'terrakotta')) === k ? 'on' : ''}"><span class="sw" style="background:${c}"></span>${n}</button>`).join('')}</div>
     <div class="menu-list">
       <button class="menu-item" data-m="push"><span class="e">🔔</span><span class="t">Notifikationer<small>Få besked når den anden tilføjer, handler m.m.</small></span></button>
       <button class="menu-item" data-m="trash"><span class="e">🗑</span><span class="t">Papirkurv<small>Genskab slettede varer og lister (15 dage)</small></span></button>
@@ -2521,6 +2542,9 @@ function openMenu(){
     </div>
     <p class="muted" style="text-align:center;">Indkøb · bronimo.dk</p>
   `, body => {
+    body.querySelectorAll('[data-palette-set]').forEach(b => b.addEventListener('click', () => {
+      setPalette(b.dataset.paletteSet); body.querySelectorAll('[data-palette-set]').forEach(x => x.classList.toggle('on', x === b));
+    }));
     body.querySelectorAll('[data-theme-set]').forEach(b => b.addEventListener('click', () => {
       setTheme(b.dataset.themeSet); body.querySelectorAll('[data-theme-set]').forEach(x => x.classList.toggle('on', x === b));
     }));
@@ -3048,6 +3072,8 @@ function openHelp(){
       <div class="menu-item"><span class="e">🏬</span><span class="t">Kategorier<small>Menu → Kategorier: lav egne, omdøb og sorter efter butikken. Forkert kategori? ⋯ på varen → vælg ny, så huskes den</small></span></div>
       <div class="menu-item"><span class="e">🏷</span><span class="t">Billigste pris<small>Under ⋯ på en vare: notér pris + mængde, så beregnes kilo-/literprisen og den billigste huskes</small></span></div>
       <div class="menu-item"><span class="e">🏷️</span><span class="t">Tilbud<small>Skriv en vare, så står dagens tilbud fra Rema, Netto, SuperBrugsen og Bilka under forslagene. Ét tryk lægger varen på listen med butik og pris. 🏷️ under en vare betyder, at den er på tilbud — tryk for at vælge et andet</small></span></div>
+      <div class="menu-item"><span class="e">👉</span><span class="t">Swipe<small>Træk en vare til højre = købt, til venstre = slet (Fortryd i 5 sek.)</small></span></div>
+      <div class="menu-item"><span class="e">🎨</span><span class="t">Farvetemaer<small>Vælg farver under ☰ → Udseende: Terrakotta, Hav, Skov, Lavendel, Rosa eller Skifer</small></span></div>
       <div class="menu-item"><span class="e">🔔</span><span class="t">Overvågede varer<small>Tryk 🔔 ved et tilbud i 🏷️ Tilbud for at overvåge varen. Under 🔔 Overvågede står de overvågede varer, der er på tilbud: ét tryk lægger dem i kurven. ✏️ retter søgeordet. Listen er fælles med dashboardet</small></span></div>
       <div class="menu-item"><span class="e">🛒</span><span class="t">Handl-knappen<small>Store knapper, fremdrift og skærmen holdes tændt mens du handler</small></span></div>
       <div class="menu-item"><span class="e">📱</span><span class="t">Føj til hjemmeskærm<small>Safari: Del → "Føj til hjemmeskærm". Så åbner den som en app</small></span></div>
@@ -3104,6 +3130,13 @@ $('toastAction').addEventListener('click', () => { const a = toastAction; toastA
 /* =========================================================
    Tema
    ========================================================= */
+const PALETTES = [['terrakotta','Terrakotta','#D97757'],['hav','Hav','#2F7FB8'],['skov','Skov','#3E8E5E'],['lavendel','Lavendel','#7B61C9'],['rosa','Rosa','#C9567F'],['skifer','Skifer','#3D4652']];
+function setPalette(k){
+  ls.set('indkob-palette', k);
+  if(!k || k === 'terrakotta') document.documentElement.removeAttribute('data-palette');
+  else document.documentElement.setAttribute('data-palette', k);
+}
+setPalette(ls.get('indkob-palette', 'terrakotta'));
 function setTheme(t){
   ls.set('indkob-theme', t);
   if(t === 'system') document.documentElement.removeAttribute('data-theme');
