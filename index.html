@@ -309,6 +309,7 @@
   :root{--deal-bg:#FFF0BF;--deal-ink:#7A5200;--deal-line:#F0D88A;}
   @media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){--deal-bg:#463A17;--deal-ink:#F3D27A;--deal-line:#5E4F22;} }
   :root[data-theme="dark"]{--deal-bg:#463A17;--deal-ink:#F3D27A;--deal-line:#5E4F22;}
+  .offer-tag.hint{border-style:dashed;background:transparent;font-weight:500;}
   .offer-tag{display:inline-flex;align-items:center;gap:.3rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border:1px solid var(--deal-line);background:var(--deal-bg);color:var(--deal-ink);border-radius:999px;padding:.22rem .6rem;font-size:.78rem;font-weight:600;line-height:1.2;margin-top:.3rem;min-height:30px;max-width:100%;}
   .offer-tag b{font-weight:700;}
   .offer-tag .slogo,.offer-tag .semoji{width:16px;height:16px;}
@@ -928,13 +929,13 @@ function rememberStore(name, store){
 // Antal når man ikke selv skriver et: standard-antal på den faste vare, ellers det man købte sidst
 const qtyFor = c => (c && (c.default_qty || c.last_qty)) || '';
 
-function rememberInCatalog(item){
+function rememberInCatalog(item, fromOffer = false){
   const k = keyOf(item.name);
   const prev = state.catalog[k];
   const row = {
     name_key: k, name: item.name, category: item.category,
     last_qty: item.qty || (prev ? prev.last_qty : ''),
-    last_price: item.price ?? (prev ? prev.last_price : null),
+    last_price: (!fromOffer && item.price != null) ? item.price : (prev ? prev.last_price : null),
     use_count: (prev ? prev.use_count : 0) + 1,
     favorite: prev ? prev.favorite : false,
     store_counts: prev ? (prev.store_counts || {}) : {},
@@ -946,7 +947,8 @@ function rememberInCatalog(item){
   enqueue({kind:'upsert', table:'shopping_catalog', row});
 }
 
-function addItem({name, qty = '', urgent = false, category, note = '', price = null, store}, listId){
+// fromOffer: valgt fra et tilbud → lærer ikke appen butik eller pris (ellers vælges tilbuddets butik automatisk næste gang)
+function addItem({name, qty = '', urgent = false, category, note = '', price = null, store, fromOffer = false}, listId){
   name = capitalize(name || '');
   if(!name) return null;
   const list_id = listId || currentList().id;
@@ -967,14 +969,14 @@ function addItem({name, qty = '', urgent = false, category, note = '', price = n
   if(!qty) qty = qtyFor(known);
   const row = {
     id: uuid(), list_id, name, qty, category: cat, note, urgent,
-    price: price ?? (known ? known.last_price : null),
+    price: price ?? null, // pris kun når man selv vælger den (fx et tilbud) — aldrig arvet automatisk
     store: store === undefined ? suggestStore(name) : (store || null),
     checked: false, checked_at: null, added_by: state.me || null, created_at: nowIso(),
   };
   state.items.push(row);
   enqueue({kind:'upsert', table:'shopping_items', row});
-  rememberInCatalog(row);
-  if(store) rememberStore(name, store); // valgt bevidst → tæller med i hukommelsen
+  rememberInCatalog(row, fromOffer);
+  if(store && !fromOffer) rememberStore(name, store); // valgt bevidst → tæller med i hukommelsen
   saveCache(); render(); flashItem(row.id);
   return row;
 }
@@ -993,7 +995,7 @@ function updateItem(id, patch){
   enqueue({kind:'upsert', table:'shopping_items', row: {...it}});
   if(patch.category || patch.price !== undefined){
     const k = keyOf(it.name); const c = state.catalog[k];
-    if(c){ if(patch.category) c.category = patch.category; if(patch.price !== undefined && patch.price !== null) c.last_price = patch.price; enqueue({kind:'upsert', table:'shopping_catalog', row: {...c}}); }
+    if(c){ if(patch.category) c.category = patch.category; if(patch.price !== undefined && patch.price !== null && !isOfferNote(it.note)) c.last_price = patch.price; enqueue({kind:'upsert', table:'shopping_catalog', row: {...c}}); }
   }
   saveCache(); render();
 }
@@ -1003,7 +1005,7 @@ function toggleItem(id){
   const checked = !it.checked;
   if(checked && navigator.vibrate) navigator.vibrate(12);
   updateItem(id, {checked, checked_at: checked ? nowIso() : null});
-  if(checked && it.store) rememberStore(it.name, it.store); // købt her → husk butikken
+  if(checked && it.store && !isOfferNote(it.note)) rememberStore(it.name, it.store); // købt her → husk butikken (ikke når butikken kom fra et tilbud)
   const prevChecked = !checked;
   undoFn = () => updateItem(id, {checked: prevChecked, checked_at: prevChecked ? nowIso() : null});
   if(checked){
@@ -1042,7 +1044,7 @@ function addTemplate(t, listId){
   for(const it of (t.items || [])){
     const exists = state.items.find(i => i.list_id === listId && !i.checked && keyOf(i.name) === keyOf(it.name));
     if(exists) continue;
-    const row = {id: uuid(), list_id: listId, name: it.name, qty: it.qty || '', category: it.category || guessCategory(it.name), note: '', urgent: false, price: state.catalog[keyOf(it.name)]?.last_price ?? null, store: suggestStore(it.name), checked: false, checked_at: null, added_by: state.me || null, created_at: nowIso()};
+    const row = {id: uuid(), list_id: listId, name: it.name, qty: it.qty || '', category: it.category || guessCategory(it.name), note: '', urgent: false, price: null, store: suggestStore(it.name), checked: false, checked_at: null, added_by: state.me || null, created_at: nowIso()};
     state.items.push(row); enqueue({kind:'upsert', table:'shopping_items', row}); rememberInCatalog(row); added++;
   }
   saveCache(); render();
@@ -1617,6 +1619,7 @@ function chainLogo(name){
   const c = Object.values(CHAINS).find(x => x.name === name);
   return c && c.domain ? `<img class="slogo xs" src="icons/stores/${esc(c.domain)}.png" alt="">` : '';
 }
+const isOfferNote = n => !!n && String(n).startsWith('🏷️');
 const offerNote = o => `🏷️ ${o.name}${o.quantity_label ? ' · ' + o.quantity_label : ''}`;
 const onListKeys = () => new Set(listItems(currentList().id).filter(i => !i.checked).map(i => keyOf(i.name)));
 
@@ -1630,12 +1633,11 @@ function addOffer(o, q, qty = ''){
   if(existing){
     const prev = {store: existing.store, price: existing.price, note: existing.note};
     updateItem(existing.id, {store, price, note: offerNote(o), ...(qty ? {qty} : {})});
-    rememberStore(existing.name, store);
     flashItem(existing.id);
     showToast(`${existing.name}: tilbud i ${store} valgt`, 'Fortryd', () => updateItem(existing.id, prev));
     return existing;
   }
-  const row = addItem({name, qty, store, price, note: offerNote(o)});
+  const row = addItem({name, qty, store, price, note: offerNote(o), fromOffer: true});
   if(row) showToast(`${row.name} → ${store} ${okr(o.price)}`, 'Fortryd', () => deleteItem(row.id, true));
   return row;
 }
@@ -1695,7 +1697,6 @@ function chooseAllDeals(){
   for(const {it, o} of d){
     const store = chainStore(o.chain_slug);
     updateItem(it.id, {store, price: o.price != null ? o.price / 100 : null, note: offerNote(o)});
-    rememberStore(it.name, store);
   }
   if(navigator.vibrate) navigator.vibrate(10);
   showToast(`${d.length} tilbud valgt — butik og pris er sat`, 'Fortryd', () => prev.forEach(p => updateItem(p.id, {store: p.store, price: p.price, note: p.note})));
@@ -1705,8 +1706,9 @@ function chooseAllDeals(){
 function offerTagHTML(it){
   if(it.checked) return '';
   const o = bestOffer(it); if(!o) return '';
-  const c = chainOf(o.chain_slug), p = offerPct(o);
-  return `<button type="button" class="offer-tag" data-offers="${it.id}" aria-label="Tilbud på ${esc(it.name)}">🏷️ ${chainLogo(c.name)}${esc(c.name)} ${esc(okr(o.price))}${p ? ` <b>−${p}%</b>` : ''}${chosenOffer(it) ? ` · ${esc(shortOfferName(o))}` : ''}</button>`;
+  const c = chainOf(o.chain_slug), p = offerPct(o), chosen = !!chosenOffer(it);
+  // Ikke valgt = kun et forslag (stiplet kant, "Tilbud:"). Valgt = fuld kant + produktnavnet.
+  return `<button type="button" class="offer-tag${chosen ? '' : ' hint'}" data-offers="${it.id}" aria-label="${chosen ? 'Valgt tilbud' : 'Forslag: tilbud'} på ${esc(it.name)}">🏷️ ${chosen ? '' : 'Tilbud: '}${chainLogo(c.name)}${esc(c.name)} ${esc(okr(o.price))}${p ? ` <b>−${p}%</b>` : ''}${chosen ? ` · ${esc(shortOfferName(o))}` : ''}</button>`;
 }
 
 /* ---------- 🔔 Overvågede varer ----------
@@ -1795,7 +1797,6 @@ function openItemOffers(id){
       const prev = {store: it.store, price: it.price, note: it.note};
       const store = chainStore(o.chain_slug);
       updateItem(it.id, {store, price: o.price != null ? o.price / 100 : null, note: offerNote(o)});
-      rememberStore(it.name, store);
       closeSheet();
       showToast(`${it.name} → ${store} ${okr(o.price)}`, 'Fortryd', () => updateItem(it.id, prev));
     });
