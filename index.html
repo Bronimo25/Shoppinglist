@@ -358,6 +358,10 @@
   .wterm:first-child{border-top:none;}
   .wterm .t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
   .wterm .muted{font-weight:500;}
+  .owatchgrid .wterm{grid-column:1/-1;border-radius:12px;border-top:none;margin-top:.3rem;font-size:.9rem;}
+  .owatchgrid .wterm:first-child{margin-top:0;}
+  .owatchgrid .wterm.off{opacity:.55;background:transparent;color:var(--muted);}
+  .owatchgrid .wterm.off + .wterm.off{margin-top:0;}
   .wterm button{flex:none;width:40px;height:36px;border:none;background:transparent;border-radius:10px;font-size:1rem;color:var(--muted);}
   .wterm button:active{background:var(--line);}
   .wadd{display:flex;gap:.5rem;margin:.8rem 0 0;}
@@ -1661,7 +1665,7 @@ function offerCardHTML(o, opts = {}){
   const img = o.image_url ? `<img src="${esc(o.image_url)}" alt="" loading="lazy" onerror="offerImgFail(this)">` : '<span class="oimg none">🏷️</span>';
   const w = watchOf(o);
   return `<div class="ocard${opts.onList ? ' on-list' : ''}">
-    <button type="button" class="ocm" data-offer="${esc(o.id)}" aria-label="Læg ${esc(o.name)} på listen">
+    <button type="button" class="ocm" data-offer="${esc(o.id)}" ${opts.attr || ''} aria-label="Læg ${esc(o.name)} på listen">
       <span class="oci">${img}${p ? `<span class="pct">−${p}%</span>` : ''}${chainLogo(c.name).replace('class="slogo', 'class="slogo ologo')}</span>
       <span class="on">${esc(o.name)}</span>
       <span class="os"><b>${esc(c.name)}</b>${o.quantity_label ? ' · ' + esc(o.quantity_label) : ''}</span>
@@ -1825,15 +1829,19 @@ function openOffers(q0 = ''){
     } else list = [...list].sort((a, b) => (offerPct(b) - offerPct(a)) || ((a.price ?? 1e9) - (b.price ?? 1e9)));
     return list;
   };
+  // Rune 19. dec: tilbuddene må ikke samles til ét pr. søgeord (man tror, den vare man tænkte på, er på
+  // tilbud). Hvert tilbud står som sit eget kort under søgeordet. Over WATCH_SHOW: "Vis N flere" på stedet.
+  const WATCH_SHOW = 12, wopen = new Set();
   const drawWatch = () => {
     const keys = onListKeys();
-    // På tilbud først, så dem der ikke er på tilbud i dag
+    // På tilbud først, så dem der ikke er på tilbud i dag (dæmpet nederst)
     const all = watch.map(w => ({w, list: offerMatches(w.term, null, 50, -9)})).sort((a, b) => (!!b.list.length) - (!!a.list.length));
     const rows = all.map(({w, list}) => {
-      const o = list[0];
-      const head = `<div class="wterm"><span class="t">🔔 ${esc(w.term)}${o ? (list.length > 1 ? ` <span class="muted">· ${list.length} tilbud</span>` : '') : ' <span class="muted">· ikke på tilbud i dag</span>'}</span>
+      const shown = wopen.has(String(w.id)) ? list : list.slice(0, WATCH_SHOW);
+      const head = `<div class="wterm${list.length ? '' : ' off'}"><span class="t">🔔 ${esc(w.term)} <span class="muted">· ${list.length ? `${list.length} tilbud` : 'ikke på tilbud i dag'}</span></span>
         <button type="button" data-wedit="${esc(w.id)}" aria-label="Ret søgeord for ${esc(w.term)}">✏️</button><button type="button" data-wdel="${esc(w.id)}" aria-label="Fjern ${esc(w.term)}">✕</button></div>`;
-      return head + (o ? offerRowHTML(o, {add: true, onList: keys.has(keyOf(offerItemName(w.term, o))), attr: `data-term="${esc(w.term)}"`}) : '');
+      return head + shown.map(o => offerCardHTML(o, {onList: keys.has(keyOf(offerItemName(w.term, o))), attr: `data-term="${esc(w.term)}"`})).join('')
+        + (list.length > shown.length ? `<button type="button" class="orow more" data-wopen="${esc(w.id)}">Vis ${list.length - shown.length} flere tilbud på ${esc(w.term)}</button>` : '');
     }).join('');
     return (rows || `<div class="menu-item"><span class="t muted">Ingen overvågede varer endnu. Tryk 🔔 ved et tilbud, eller skriv et søgeord herunder.</span></div>`);
   };
@@ -1862,7 +1870,7 @@ function openOffers(q0 = ''){
     }
     return h;
   };
-  const listClass = () => (chain === WATCH && !searching() ? 'menu-list' : 'ogrid');
+  const listClass = () => (chain === WATCH && !searching() ? 'ogrid owatchgrid' : 'ogrid');
   const footHTML = () => chain === WATCH && !searching()
     ? `<div class="wadd"><input class="search" id="wNew" type="text" placeholder="Overvåg en vare, fx kaffe" autocomplete="off" enterkeyhint="done"><button class="btn" id="wNewAdd" type="button">Tilføj</button></div>`
     : '';
@@ -1905,6 +1913,7 @@ function openOffers(q0 = ''){
     });
     body.querySelector('#oList').addEventListener('click', async e => {
       if(e.target.closest('[data-more]')){ limit += 60; redraw(); return; }
+      const wo = e.target.closest('[data-wopen]'); if(wo){ wopen.add(wo.dataset.wopen); redraw(); return; }
       const wb = e.target.closest('[data-watch]');
       if(wb){
         const o = offers.find(x => String(x.id) === wb.dataset.watch); if(!o || wb.disabled) return;
