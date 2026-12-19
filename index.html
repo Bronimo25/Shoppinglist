@@ -358,6 +358,28 @@
   .ocard .owatch.on{background:var(--deal-bg);}
   .ogrid .orow.more{grid-column:1/-1;border:1px solid var(--line);border-radius:14px;}
   .ogrid > .menu-item{grid-column:1/-1;}
+  /* Mere luft (Runes ønske 19. dec): større rækker, blødere streger, mere afstand mellem grupper */
+  .item{min-height:60px;padding:.55rem .4rem .55rem .9rem;gap:.75rem;border-top-color:color-mix(in srgb, var(--line) 55%, transparent);}
+  .name{font-size:1.04rem;}
+  .sub{font-size:.78rem;margin-top:.12rem;}
+  .check{width:26px;height:26px;}
+  .card{border-radius:18px;}
+  .cat{margin-top:1rem;}
+  .cat-head{margin:0 .35rem .4rem;}
+  .store-sec{margin-top:1.3rem;}
+  .store-head{padding:.45rem .3rem .35rem;}
+  .store-head .sn{font-size:1.1rem;}
+  /* 3. Swipe til højre = købt */
+  .swipe-label.buy{justify-content:flex-start;padding-left:1.2rem;padding-right:0;background:var(--positive);}
+  /* 5. "Billigere i dag": vælg alle tilbud på listen med ét tryk */
+  .deal-banner{display:flex;align-items:center;gap:.7rem;width:100%;margin:.6rem 0 .2rem;padding:.75rem .9rem;border:1px solid var(--deal-line);background:var(--deal-bg);color:var(--deal-ink);border-radius:16px;text-align:left;}
+  .deal-banner .e{font-size:1.5rem;}
+  .deal-banner .t{flex:1;min-width:0;font-size:.92rem;line-height:1.3;}
+  .deal-banner .t b{display:block;font-size:1rem;}
+  .deal-banner .go{flex:none;background:var(--accent);color:#fff;border-radius:12px;padding:.55rem .8rem;font-weight:700;font-size:.9rem;white-space:nowrap;}
+  .deal-banner:active{transform:scale(.99);}
+  /* 4. Samlet søgning: varer der allerede står på listen */
+  .sugg.goto .on{margin-left:auto;}
   .icon-btn.deal{position:relative;}
   .icon-btn.deal .n{position:absolute;top:-5px;right:-5px;min-width:18px;height:18px;border-radius:9px;background:var(--urgent);color:#fff;font-size:.66rem;font-weight:700;display:grid;place-items:center;padding:0 .25rem;}
 
@@ -1230,6 +1252,7 @@ function render(){
           <div class="card">${rows.map(itemHTML).join('')}</div></section>`;
       }).join('');
     };
+    html += dealBannerHTML(open);
     const hasStores = open.some(i => i.store);
     const byStore = hasStores && groupMode() === 'store';
     if(hasStores){
@@ -1350,7 +1373,13 @@ function renderSuggestions(){
   const rows = matches.map(({c}) => `<button class="sugg" data-sugg="${esc(c.name_key)}" type="button"><span class="cat-emoji">${catEmoji(c.category)}</span><span class="sn">${c.favorite ? '⭐ ' : ''}${esc(c.name)}</span>${onList.has(c.name_key) ? '<span class="on">✓ på listen</span>' : `<span class="sc">${esc(c.category)}</span>`}</button>`);
   // Dagens tilbud på det man skriver — efter de to bedste faste varer, så de kan ses uden at rulle
   const deals = q.length >= 3 ? offerMatches(p.name, null, 200, 0) : [];
-  let html = '';
+  // Står varen allerede på listen (også uden for de faste varer)? Vis den øverst — tryk = vis den på listen
+  const mine = listItems(currentList().id).filter(i => !i.checked && keyOf(i.name).includes(q)).slice(0, 3);
+  const mineKeys = new Set(mine.map(i => keyOf(i.name)));
+  let html = mine.length ? `<div class="sugg-head" style="background:var(--positive-soft);color:var(--positive);">✓ På listen<span class="credit">tryk = vis</span></div>`
+    + mine.map(i => `<button class="sugg goto" data-goto="${esc(i.id)}" type="button"><span class="cat-emoji">${catEmoji(i.category)}</span><span class="sn">${i.qty ? esc(i.qty) + ' ' : ''}${esc(i.name)}</span><span class="on">${i.store ? esc(i.store) : '✓'}</span></button>`).join('') : '';
+  const rest = rows.filter((r, n) => !mineKeys.has(matches[n].c.name_key));
+  rows.length = 0; rows.push(...rest);
   if(deals.length){
     html += rows.slice(0, 2).join('');
     html += `<div class="sugg-head">🏷️ På tilbud nu<span class="credit">tryk = på listen</span></div>`;
@@ -1398,6 +1427,7 @@ $('suggest').addEventListener('click', e => {
   const last = parseEntry(at.text);
   const st = at.store !== undefined ? at.store : store;
   if(b.hasAttribute('data-oall')){ addInput.blur(); openOffers(last.name); return; }
+  if(b.dataset.goto){ addInput.value = ''; renderSuggestions(); addInput.blur(); $('addbar').classList.remove('typing'); flashItem(b.dataset.goto); return; }
   if(b.hasAttribute('data-osugg')){
     const o = offers.find(x => String(x.id) === b.dataset.offer); if(!o) return;
     if(navigator.vibrate) navigator.vibrate(10);
@@ -1601,6 +1631,31 @@ function offerCardHTML(o, opts = {}){
     </button>
     <button type="button" class="owatch${w ? ' on' : ''}" data-watch="${esc(o.id)}" aria-label="${w ? `Overvåget (${esc(w.term)}) — tryk for at fjerne` : `Overvåg ${esc(o.name)}`}">🔔</button>
   </div>`;
+}
+
+// 5. "Billigere i dag": varer på listen med et tilbud, der ikke er valgt endnu. Ét tryk vælger dem alle
+// (butik, pris og note som ved ét tilbud), Fortryd sætter dem tilbage.
+function pendingDeals(open){
+  return open.filter(it => !chosenOffer(it)).map(it => ({it, o: bestOffer(it)})).filter(x => x.o);
+}
+function dealBannerHTML(open){
+  const d = pendingDeals(open); if(!d.length) return '';
+  const save = d.reduce((s, x) => s + saving(x.o), 0);
+  const names = d.slice(0, 3).map(x => x.it.name).join(', ') + (d.length > 3 ? ` +${d.length - 3}` : '');
+  return `<button type="button" class="deal-banner" id="dealAll"><span class="e">🏷️</span>
+    <span class="t"><b>${d.length} ${d.length === 1 ? 'vare' : 'varer'} på tilbud${save ? ` · spar ${esc(okr(save))}` : ''}</b>${esc(names)}</span>
+    <span class="go">Vælg ${d.length === 1 ? 'tilbuddet' : 'alle'}</span></button>`;
+}
+function chooseAllDeals(){
+  const d = pendingDeals(listItems(currentList().id).filter(i => !i.checked)); if(!d.length) return;
+  const prev = d.map(({it}) => ({id: it.id, store: it.store, price: it.price, note: it.note}));
+  for(const {it, o} of d){
+    const store = chainStore(o.chain_slug);
+    updateItem(it.id, {store, price: o.price != null ? o.price / 100 : null, note: offerNote(o)});
+    rememberStore(it.name, store);
+  }
+  if(navigator.vibrate) navigator.vibrate(10);
+  showToast(`${d.length} tilbud valgt — butik og pris er sat`, 'Fortryd', () => prev.forEach(p => updateItem(p.id, {store: p.store, price: p.price, note: p.note})));
 }
 
 // 🏷️-mærket under varen på listen (tryk = se og vælg tilbud)
@@ -1815,7 +1870,7 @@ function updateOffersBtn(){
 $('offersBtn').addEventListener('click', () => openOffers(''));
 
 /* =========================================================
-   Interaktion på listen: tryk = afkryds, swipe til venstre = slet
+   Interaktion på listen: tryk = afkryds, swipe til højre = købt, swipe til venstre = slet
    ========================================================= */
 let swipe = null;
 $('main').addEventListener('pointerdown', e => {
@@ -1828,11 +1883,13 @@ $('main').addEventListener('pointermove', e => {
   const dx = e.clientX - swipe.x, dy = e.clientY - swipe.y;
   if(!swipe.active){
     if(Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)){ swipe = null; return; }
-    if(dx < -12 && Math.abs(dx) > Math.abs(dy) * 1.5){
+    if(Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * 1.5){
       swipe.active = true;
       const r = swipe.row;
       const label = document.createElement('div');
+      const done = r.classList.contains('done');
       label.className = 'swipe-label'; label.textContent = 'Slet';
+      label.dataset.buy = done ? 'Tilbage på listen' : 'Købt ✓';
       label.style.top = r.offsetTop + 'px'; label.style.height = r.offsetHeight + 'px';
       r.parentElement.appendChild(label);
       swipe.label = label;
@@ -1840,7 +1897,11 @@ $('main').addEventListener('pointermove', e => {
       try{ r.setPointerCapture(e.pointerId); }catch{}
     } else return;
   }
-  swipe.dx = Math.min(0, dx);
+  swipe.dx = dx;
+  // Højre = købt (grøn), venstre = slet (rød)
+  const buy = dx > 0;
+  swipe.label.classList.toggle('buy', buy);
+  swipe.label.textContent = buy ? swipe.label.dataset.buy : 'Slet';
   swipe.row.style.transform = `translateX(${swipe.dx}px)`;
 });
 function endSwipe(e){
@@ -1854,6 +1915,10 @@ function endSwipe(e){
   if(s.dx < -s.row.offsetWidth * 0.35){
     s.row.style.transform = 'translateX(-105%)';
     setTimeout(() => deleteItem(s.id), 170);
+  } else if(s.dx > s.row.offsetWidth * 0.3){
+    if(navigator.vibrate) navigator.vibrate(10);
+    s.row.style.transform = 'translateX(105%)';
+    setTimeout(() => { s.label.remove(); toggleItem(s.id); }, 170);
   } else {
     s.row.style.transform = '';
     setTimeout(() => { s.label.remove(); s.row.style.transition = ''; }, 200);
@@ -1871,6 +1936,7 @@ function toggleWithAnimation(row, id){
 }
 
 $('main').addEventListener('click', e => {
+  if(e.target.closest('#dealAll')){ chooseAllDeals(); return; }
   const edit = e.target.closest('[data-edit]');
   if(edit){ openItemSheet(edit.dataset.edit); return; }
   const otag = e.target.closest('[data-offers]');
