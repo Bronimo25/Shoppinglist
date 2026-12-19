@@ -339,6 +339,13 @@
   .ochips{display:flex;flex-wrap:wrap;gap:.45rem;row-gap:.4rem;margin:0 -1.1rem .8rem;padding:0 1.1rem;scrollbar-width:none;}
   .ochips::-webkit-scrollbar{display:none;}
   .ochips .chip{min-height:40px;padding:.4rem .85rem;font-size:.9rem;}
+  /* Flervalg i tilbudsfiltrene: to rækker (butikker, kategorier), ✓ på valgte, dæmpet når 0 */
+  #oChips .ochips{margin-bottom:.5rem;}
+  #oChips .chip .tick{font-weight:800;}
+  #oChips .chip b{font-weight:600;opacity:.7;font-size:.8rem;}
+  #oChips .chip.none{opacity:.45;}
+  #oChips .chip.oreset{color:var(--urgent);border-color:color-mix(in srgb, var(--urgent) 45%, var(--line));background:transparent;}
+  .ocount{margin:.1rem 0 .7rem;font-size:.8rem;color:var(--muted);}
   .ocredit{text-align:center;font-size:.74rem;color:var(--muted);margin:.4rem 0 0;}
   /* 🔔 Overvågede varer (fælles med dashboardet, tabel tilbud_watch) */
   .owrap{display:flex;align-items:stretch;border-top:1px solid var(--line);background:var(--bg-alt);}
@@ -1491,8 +1498,11 @@ const CHAINS = {
   fotex: {name:'Føtex', domain:'foetex.dk'},
   lidl: {name:'Lidl', domain:'lidl.dk'},
 };
+// Kategorier hos prej (tilbud_current.category)
+const OFFER_CATS = {'mejeri-og-koel':'🥛 Mejeri & køl','koed-og-fisk':'🥩 Kød & fisk','frugt-og-groent':'🍎 Frugt & grønt','broed-og-kager':'🍞 Brød & kager',kolonial:'🥫 Kolonial',frost:'🧊 Frost',drikkevarer:'🥤 Drikkevarer'};
 const chainOf = slug => CHAINS[slug] || {name: slug, domain: ''};
-const OFFER_CACHE = 'indkob-tilbud';
+const OFFER_CACHE = 'indkob-tilbud-2'; // -2: med kategori (til filtrene i 🏷️-arket)
+try{ localStorage.removeItem('indkob-tilbud'); }catch{}
 let offers = (ls.get(OFFER_CACHE, null) || {}).rows || [];
 let offersAt = (ls.get(OFFER_CACHE, null) || {}).at || 0;
 const todayIso = () => new Date().toLocaleDateString('sv-SE');
@@ -1505,7 +1515,7 @@ async function loadOffers(force){
   const all = [];
   for(let from = 0; from < 20000; from += 1000){
     const { data, error } = await sb.from('tilbud_current')
-      .select('id,chain_slug,name,brand,price,normal_price,discount_pct,multi_buy,quantity_label,unit_price_label,image_url,offer_ends')
+      .select('id,chain_slug,name,brand,price,normal_price,discount_pct,multi_buy,quantity_label,unit_price_label,image_url,category,offer_ends')
       .order('id').range(from, from + 999);
     if(error) return; // ingen tilbud (offline eller ingen adgang) — resten af appen virker som før
     all.push(...data);
@@ -1782,14 +1792,24 @@ function openItemOffers(id){
 // Arket 🏷️ Tilbud: søg, vælg butik, ét tryk lægger varen på listen (arket bliver åbent)
 const WATCH = '🔔';
 function openOffers(q0 = ''){
-  let q = q0, chain = ls.get('indkob-tilbud-chain', ''), limit = 40;
+  // Flervalg (Runes ønske 19. dec): flere butikker og flere kategorier på én gang, fx Mejeri + Kød + Frugt.
+  // Tom mængde = alle. Tryk tænder/slukker, "Alle" nulstiller rækken. Valget huskes på telefonen.
   const chains = [...new Set(liveOffers().map(o => chainOf(o.chain_slug).name))].sort((a, b) => a.localeCompare(b, 'da'));
-  if(chain && chain !== WATCH && !chains.includes(chain)) chain = '';
+  const cats = Object.keys(OFFER_CATS).filter(k => liveOffers().some(o => o.category === k));
+  const f0 = ls.get('indkob-tilbud-filter', null) || {chains: [ls.get('indkob-tilbud-chain', '')].filter(c => c && c !== WATCH), cats: []};
+  const selChains = new Set((f0.chains || []).filter(c => chains.includes(c)));
+  const selCats = new Set((f0.cats || []).filter(c => cats.includes(c)));
+  const saveFilter = () => ls.set('indkob-tilbud-filter', {chains: [...selChains], cats: [...selCats]});
+  const toggle = (set, k) => { if(set.has(k)) set.delete(k); else set.add(k); };
+  let q = q0, chain = '', limit = 40; // chain = WATCH, når 🔔 Overvågede er valgt
   // Åbn på 🔔 Overvågede, når noget overvåget er på tilbud (hurtigt i kurven, Runes ønske 19. dec)
   if(!q0 && watchHits().length) chain = WATCH;
   const searching = () => tokensOf(q).some(w => w.length >= 3);
+  const inChains = o => !selChains.size || selChains.has(chainOf(o.chain_slug).name);
+  const inCats = o => !selCats.size || selCats.has(o.category);
+  const bySearch = list => searching() ? list.filter(o => offerScore(q, o) > -9) : list;
   const results = () => {
-    let list = liveOffers().filter(o => !chain || chain === WATCH || chainOf(o.chain_slug).name === chain);
+    let list = liveOffers().filter(o => chain === WATCH || (inChains(o) && inCats(o)));
     if(tokensOf(q).some(w => w.length >= 3)){
       list = list.map(o => [o, offerScore(q, o)]).filter(([, s]) => s > -9)
         .sort(([a, sa], [b, sb2]) => (sb2 - sa) || ((a.price ?? 1e9) - (b.price ?? 1e9))).map(([o]) => o);
@@ -1814,17 +1834,32 @@ function openOffers(q0 = ''){
     const rows = list.slice(0, limit).map(o => offerCardHTML(o, {onList: keys.has(keyOf(offerItemName(tokensOf(q).some(w => w.length >= 3) ? q : shortOfferName(o), o)))})).join('');
     return list.length
       ? rows + (list.length > limit ? `<button type="button" class="orow more" data-more>Vis flere (${list.length - limit})</button>` : '')
-      : `<div class="menu-item"><span class="t muted">${offers.length ? 'Ingen tilbud matcher.' : 'Tilbuddene er ikke hentet endnu. Prøv igen om lidt.'}</span></div>`;
+      : `<div class="menu-item"><span class="t muted">${offers.length ? `Ingen tilbud matcher${selCats.size || selChains.size ? ' med de valgte filtre. Tryk ✕ Nulstil' : ''}.` : 'Tilbuddene er ikke hentet endnu. Prøv igen om lidt.'}</span></div>`;
   };
-  const chipsHTML = () => { const n = watchHits().length; return `<button type="button" class="chip${chain === WATCH ? ' active' : ''}" data-chain="${WATCH}">🔔 Overvågede${n ? ` <b>${n}</b>` : ''}</button>`
-    + ['', ...chains].map(c => `<button type="button" class="chip${c === chain ? ' active' : ''}" data-chain="${esc(c)}">${c ? chainLogo(c) + ' ' + esc(c) : 'Alle butikker'}</button>`).join(''); };
+  // Tallene tager højde for de andre filtre og søgningen: butikstal = med de valgte kategorier og omvendt
+  const chipsHTML = () => {
+    const n = watchHits().length, w = chain === WATCH;
+    const forChains = bySearch(liveOffers().filter(inCats)), forCats = bySearch(liveOffers().filter(inChains));
+    const chip = (attr, on, label, cnt) => `<button type="button" class="chip${on ? ' active' : ''}${!on && cnt === 0 ? ' none' : ''}" ${attr} aria-pressed="${on}">${on ? '<span class="tick">✓</span>' : ''}${label}${cnt != null ? ` <b>${cnt}</b>` : ''}</button>`;
+    let h = `<div class="ochips">${chip(`data-chain="${WATCH}"`, w, '🔔 Overvågede', n || null)}`
+      + chip('data-chain=""', !w && !selChains.size, 'Alle butikker', forChains.length)
+      + chains.map(c => chip(`data-chain="${esc(c)}"`, !w && selChains.has(c), chainLogo(c) + ' ' + esc(c), forChains.filter(o => chainOf(o.chain_slug).name === c).length)).join('') + '</div>';
+    if(!w && cats.length) h += `<div class="ochips">${chip('data-cat=""', !selCats.size, 'Alle varer', null)}`
+      + cats.map(k => chip(`data-cat="${esc(k)}"`, selCats.has(k), OFFER_CATS[k], forCats.filter(o => o.category === k).length)).join('')
+      + (selCats.size || selChains.size ? '<button type="button" class="chip oreset" data-reset>✕ Nulstil</button>' : '') + '</div>';
+    if(!w && offers.length){
+      const picked = [[...selCats].map(k => OFFER_CATS[k].replace(/^\S+ /, '')).join(' + '), [...selChains].join(' + ')].filter(Boolean).join(' · ');
+      h += `<p class="ocount">${results().length} tilbud${picked ? ` · ${esc(picked)}` : ''}</p>`;
+    }
+    return h;
+  };
   const listClass = () => (chain === WATCH && !searching() ? 'menu-list' : 'ogrid');
   const footHTML = () => chain === WATCH && !searching()
     ? `<div class="wadd"><input class="search" id="wNew" type="text" placeholder="Overvåg en vare, fx kaffe" autocomplete="off" enterkeyhint="done"><button class="btn" id="wNewAdd" type="button">Tilføj</button></div>`
     : '';
   openSheet('🏷️ Tilbud', `
     <input class="search" id="oSearch" type="search" placeholder="Søg, fx kaffe, kylling, ost…" value="${esc(q)}" autocomplete="off" enterkeyhint="search">
-    <div class="ochips" id="oChips">${chipsHTML()}</div>
+    <div id="oChips">${chipsHTML()}</div>
     <div class="${listClass()}" id="oList">${draw()}</div>
     <div id="oFoot">${footHTML()}</div>
     <p class="ocredit">Tryk på et tilbud for at lægge det på ${esc(currentList().name)} · 🔔 = overvåg · Data fra Prej (prej.dk)</p>`, body => {
@@ -1846,9 +1881,18 @@ function openOffers(q0 = ''){
     body.querySelector('#oFoot').addEventListener('keydown', e => { if(e.key === 'Enter' && e.target.id === 'wNew') body.querySelector('#wNewAdd').click(); });
     body.querySelector('#oSearch').addEventListener('input', e => { q = e.target.value; limit = 40; redraw(); });
     body.querySelector('#oChips').addEventListener('click', e => {
-      const b = e.target.closest('[data-chain]'); if(!b) return;
-      chain = b.dataset.chain; if(chain !== WATCH) ls.set('indkob-tilbud-chain', chain); limit = 40;
-      redraw();
+      const b = e.target.closest('[data-chain],[data-cat],[data-reset]'); if(!b) return;
+      if(navigator.vibrate) navigator.vibrate(8);
+      const c = b.dataset.chain, k = b.dataset.cat;
+      if(c === WATCH) chain = chain === WATCH ? '' : WATCH;
+      else {
+        chain = '';
+        if(b.hasAttribute('data-reset')){ selChains.clear(); selCats.clear(); }
+        else if(c !== undefined){ if(c) toggle(selChains, c); else selChains.clear(); }
+        else if(k !== undefined){ if(k) toggle(selCats, k); else selCats.clear(); }
+        saveFilter();
+      }
+      limit = 40; redraw();
     });
     body.querySelector('#oList').addEventListener('click', async e => {
       if(e.target.closest('[data-more]')){ limit += 60; redraw(); return; }
