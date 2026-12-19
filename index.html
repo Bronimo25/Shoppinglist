@@ -438,6 +438,15 @@
   }
   @media (prefers-reduced-motion: reduce){ *{transition:none !important;} }
 
+  /* Ren handletilstand (19. dec, Runes ønske): ingen bundbjælke, ingen "x af y"-tæller og ingen menu,
+     så hele skærmen går til varerne. "✓ Færdig" øverst er vejen ud. */
+  body.shopping .addbar,
+  body.shopping .progress,
+  body.shopping #menuBtn{display:none !important;}
+  body.shopping main{padding-bottom:calc(2rem + env(safe-area-inset-bottom));}
+  body.shopping .toast{bottom:calc(1rem + env(safe-area-inset-bottom));}
+  body.shopping #shopBtn{background:var(--positive);border-color:var(--positive);color:#fff;font-size:1rem;padding:0 1.1rem;height:42px;}
+
   /* Kun lodret scroll: intet sidelæns træk på telefonen (19. dec).
      Lange ord brydes i stedet for at gøre siden bredere, og siden og arkene kan ikke trækkes vandret.
      Bevidst vandrette rækker (chips) og tabeller ruller stadig vandret i deres egen boks. */
@@ -3075,7 +3084,7 @@ function openHelp(){
       <div class="menu-item"><span class="e">👉</span><span class="t">Swipe<small>Træk en vare til højre = købt, til venstre = slet (Fortryd i 5 sek.)</small></span></div>
       <div class="menu-item"><span class="e">🎨</span><span class="t">Farvetemaer<small>Vælg farver under ☰ → Udseende: Terrakotta, Hav, Skov, Lavendel, Rosa eller Skifer</small></span></div>
       <div class="menu-item"><span class="e">🔔</span><span class="t">Overvågede varer<small>Tryk 🔔 ved et tilbud i 🏷️ Tilbud for at overvåge varen. Under 🔔 Overvågede står de overvågede varer, der er på tilbud: ét tryk lægger dem i kurven. ✏️ retter søgeordet. Listen er fælles med dashboardet</small></span></div>
-      <div class="menu-item"><span class="e">🛒</span><span class="t">Handl-knappen<small>Store knapper, fremdrift og skærmen holdes tændt mens du handler</small></span></div>
+      <div class="menu-item"><span class="e">🛒</span><span class="t">Handl-knappen<small>Store knapper, kun varerne på skærmen, og skærmen holdes tændt mens du handler</small></span></div>
       <div class="menu-item"><span class="e">📱</span><span class="t">Føj til hjemmeskærm<small>Safari: Del → "Føj til hjemmeskærm". Så åbner den som en app</small></span></div>
     </div>`);
 }
