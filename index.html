@@ -297,10 +297,10 @@
   .sugg-head{flex:none;display:flex;align-items:center;gap:.4rem;padding:.5rem .8rem .3rem;font-size:.72rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--deal-ink);background:var(--deal-bg);border-top:1px solid var(--line);}
   .sugg-head:first-child{border-top:none;}
   .sugg-head .credit{margin-left:auto;font-weight:500;letter-spacing:0;text-transform:none;opacity:.8;}
-  .orow{display:flex;align-items:center;gap:.7rem;width:100%;border:none;border-top:1px solid var(--line);background:var(--bg-alt);padding:.55rem .8rem;text-align:left;min-height:64px;flex:none;}
+  .orow{display:flex;align-items:center;gap:.7rem;width:100%;border:none;border-top:1px solid var(--line);background:var(--bg-alt);padding:.55rem .8rem;text-align:left;min-height:74px;flex:none;}
   .orow:first-child{border-top:none;}
   .orow:active{background:var(--deal-bg);}
-  .orow .oimg{width:46px;height:46px;border-radius:10px;object-fit:contain;background:#fff;flex:none;box-shadow:0 0 0 1px rgba(0,0,0,.06);}
+  .orow .oimg{width:60px;height:60px;border-radius:10px;object-fit:contain;background:#fff;flex:none;box-shadow:0 0 0 1px rgba(0,0,0,.06);}
   .orow .oimg.none{display:grid;place-items:center;font-size:1.3rem;background:var(--deal-bg);}
   .orow .om{flex:1;min-width:0;}
   .orow .on{display:block;font-size:.95rem;font-weight:600;line-height:1.25;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;}
@@ -335,6 +335,29 @@
   .wterm button:active{background:var(--line);}
   .wadd{display:flex;gap:.5rem;margin:.8rem 0 0;}
   .wadd input{flex:1;min-width:0;}
+  /* Tilbud som billedkort i arket 🏷️ Tilbud (to pr. række): stort billede, stor pris, ＋ på kortet */
+  .ogrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:.7rem;margin-bottom:1rem;}
+  .ocard{position:relative;min-width:0;}
+  .ocard .ocm{display:flex;flex-direction:column;width:100%;height:100%;border:1px solid var(--line);border-radius:18px;background:var(--bg-alt);padding:.5rem .5rem .65rem;text-align:left;gap:.15rem;}
+  .ocard .ocm:active{transform:scale(.98);background:var(--deal-bg);}
+  .ocard .oci{position:relative;display:block;aspect-ratio:1/1;border-radius:13px;background:#fff;overflow:hidden;margin-bottom:.35rem;}
+  .ocard .oci img:not(.slogo){width:100%;height:100%;object-fit:contain;padding:8%;box-sizing:border-box;}
+  .ocard .oci .oimg.none{width:100%;height:100%;display:grid;place-items:center;font-size:2rem;background:var(--deal-bg);border-radius:0;box-shadow:none;}
+  .ocard .oci .pct{position:absolute;left:.4rem;bottom:.4rem;font-size:.8rem;font-weight:800;background:var(--urgent);color:#fff;border-radius:8px;padding:.1rem .4rem;}
+  .ocard .oci .slogo,.ocard .oci .ologo{position:absolute;right:.4rem;bottom:.4rem;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.2);}
+  .ocard .on{font-size:.92rem;font-weight:600;line-height:1.25;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;min-height:2.5em;}
+  .ocard .os{font-size:.76rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .ocard .ocp{display:flex;align-items:center;gap:.35rem;margin-top:auto;padding-top:.3rem;}
+  .ocard .pr{font-size:1.3rem;font-weight:800;color:var(--urgent);font-variant-numeric:tabular-nums;white-space:nowrap;}
+  .ocard .was{font-size:.74rem;color:var(--muted);text-decoration:line-through;white-space:nowrap;}
+  .ocard .mb{font-size:.72rem;font-weight:700;color:var(--deal-ink);}
+  .ocard .oadd{margin-left:auto;flex:none;width:42px;height:42px;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center;font-size:1.4rem;font-weight:700;line-height:1;}
+  .ocard.on-list .oadd{background:var(--positive);font-size:1.05rem;}
+  .ocard.on-list .ocm{border-color:var(--positive);}
+  .ocard .owatch{position:absolute;top:.85rem;right:.85rem;width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,.92);box-shadow:0 1px 4px rgba(0,0,0,.15);font-size:1.1rem;}
+  .ocard .owatch.on{background:var(--deal-bg);}
+  .ogrid .orow.more{grid-column:1/-1;border:1px solid var(--line);border-radius:14px;}
+  .ogrid > .menu-item{grid-column:1/-1;}
   .icon-btn.deal{position:relative;}
   .icon-btn.deal .n{position:absolute;top:-5px;right:-5px;min-width:18px;height:18px;border-radius:9px;background:var(--urgent);color:#fff;font-size:.66rem;font-weight:700;display:grid;place-items:center;padding:0 .25rem;}
 
@@ -1563,6 +1586,23 @@ function offerRowHTML(o, opts = {}){
   return `<div class="owrap">${row}<button type="button" class="owatch${w ? ' on' : ''}" data-watch="${esc(o.id)}" aria-label="${w ? `Overvåget (${esc(w.term)}) — tryk for at fjerne` : `Overvåg ${esc(o.name)}`}">🔔</button></div>`;
 }
 
+// Billedkort i arket 🏷️ Tilbud: hele kortet = læg på listen, 🔔 i hjørnet = overvåg
+function offerCardHTML(o, opts = {}){
+  const c = chainOf(o.chain_slug), p = offerPct(o), m = offerMulti(o), u = offerUntil(o.offer_ends);
+  const img = o.image_url ? `<img src="${esc(o.image_url)}" alt="" loading="lazy" onerror="offerImgFail(this)">` : '<span class="oimg none">🏷️</span>';
+  const w = watchOf(o);
+  return `<div class="ocard${opts.onList ? ' on-list' : ''}">
+    <button type="button" class="ocm" data-offer="${esc(o.id)}" aria-label="Læg ${esc(o.name)} på listen">
+      <span class="oci">${img}${p ? `<span class="pct">−${p}%</span>` : ''}${chainLogo(c.name).replace('class="slogo', 'class="slogo ologo')}</span>
+      <span class="on">${esc(o.name)}</span>
+      <span class="os"><b>${esc(c.name)}</b>${o.quantity_label ? ' · ' + esc(o.quantity_label) : ''}</span>
+      <span class="os${o.offer_ends === todayIso() ? ' ends-today' : ''}">${esc(m || u || '')}</span>
+      <span class="ocp"><span class="pr">${esc(okr(o.price))}</span>${saving(o) ? `<span class="was">${esc(okr(o.normal_price))}</span>` : ''}<span class="oadd" aria-hidden="true">${opts.onList ? '✓' : '＋'}</span></span>
+    </button>
+    <button type="button" class="owatch${w ? ' on' : ''}" data-watch="${esc(o.id)}" aria-label="${w ? `Overvåget (${esc(w.term)}) — tryk for at fjerne` : `Overvåg ${esc(o.name)}`}">🔔</button>
+  </div>`;
+}
+
 // 🏷️-mærket under varen på listen (tryk = se og vælg tilbud)
 function offerTagHTML(it){
   if(it.checked) return '';
@@ -1696,23 +1736,25 @@ function openOffers(q0 = ''){
   const draw = () => {
     if(chain === WATCH && !searching()) return drawWatch();
     const list = results(), keys = onListKeys();
-    const rows = list.slice(0, limit).map(o => offerRowHTML(o, {add: true, watch: true, onList: keys.has(keyOf(offerItemName(tokensOf(q).some(w => w.length >= 3) ? q : shortOfferName(o), o)))})).join('');
+    const rows = list.slice(0, limit).map(o => offerCardHTML(o, {onList: keys.has(keyOf(offerItemName(tokensOf(q).some(w => w.length >= 3) ? q : shortOfferName(o), o)))})).join('');
     return list.length
       ? rows + (list.length > limit ? `<button type="button" class="orow more" data-more>Vis flere (${list.length - limit})</button>` : '')
       : `<div class="menu-item"><span class="t muted">${offers.length ? 'Ingen tilbud matcher.' : 'Tilbuddene er ikke hentet endnu. Prøv igen om lidt.'}</span></div>`;
   };
   const chipsHTML = () => { const n = watchHits().length; return `<button type="button" class="chip${chain === WATCH ? ' active' : ''}" data-chain="${WATCH}">🔔 Overvågede${n ? ` <b>${n}</b>` : ''}</button>`
     + ['', ...chains].map(c => `<button type="button" class="chip${c === chain ? ' active' : ''}" data-chain="${esc(c)}">${c ? chainLogo(c) + ' ' + esc(c) : 'Alle butikker'}</button>`).join(''); };
+  const listClass = () => (chain === WATCH && !searching() ? 'menu-list' : 'ogrid');
   const footHTML = () => chain === WATCH && !searching()
     ? `<div class="wadd"><input class="search" id="wNew" type="text" placeholder="Overvåg en vare, fx kaffe" autocomplete="off" enterkeyhint="done"><button class="btn" id="wNewAdd" type="button">Tilføj</button></div>`
     : '';
   openSheet('🏷️ Tilbud', `
     <input class="search" id="oSearch" type="search" placeholder="Søg, fx kaffe, kylling, ost…" value="${esc(q)}" autocomplete="off" enterkeyhint="search">
     <div class="ochips" id="oChips">${chipsHTML()}</div>
-    <div class="menu-list" id="oList">${draw()}</div>
+    <div class="${listClass()}" id="oList">${draw()}</div>
     <div id="oFoot">${footHTML()}</div>
     <p class="ocredit">Tryk på et tilbud for at lægge det på ${esc(currentList().name)} · 🔔 = overvåg · Data fra Prej (prej.dk)</p>`, body => {
     const redraw = () => {
+      body.querySelector('#oList').className = listClass();
       body.querySelector('#oList').innerHTML = draw();
       body.querySelector('#oChips').innerHTML = chipsHTML();
       const f = footHTML(); if(!!body.querySelector('#wNew') !== !!f) body.querySelector('#oFoot').innerHTML = f;
