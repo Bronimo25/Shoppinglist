@@ -390,6 +390,65 @@
   .ocard .owatch.on{background:var(--deal-bg);}
   .ogrid .orow.more{grid-column:1/-1;border:1px solid var(--line);border-radius:14px;}
   .ogrid > .menu-item{grid-column:1/-1;}
+  /* Se tilbuddet før det lægges på (Rune 20. dec): tryk på kortet/rækken = detaljer, ＋ = hurtigt på listen */
+  .ocard .oquick{position:absolute;right:.5rem;bottom:.6rem;width:44px;height:44px;border:none;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center;font-size:1.45rem;font-weight:700;line-height:1;box-shadow:0 2px 6px rgba(0,0,0,.15);}
+  .ocard.on-list .oquick{background:var(--positive);font-size:1.1rem;}
+  .ocard .ocp{padding-right:48px;}
+  .oquick:active{transform:scale(.92);}
+  .owrap .oquick{flex:none;align-self:center;width:46px;height:46px;margin:0 .7rem 0 .1rem;border:none;border-radius:12px;background:var(--accent);color:#fff;font-size:1.45rem;font-weight:700;line-height:1;}
+  .owrap.on-list .oquick{background:var(--positive);font-size:1.1rem;}
+  .orow .omore{flex:none;color:var(--muted);font-size:1.3rem;margin-left:-.2rem;}
+  .od-scrim{z-index:70;}
+  .odetail{position:fixed;left:0;right:0;bottom:0;z-index:71;background:var(--bg);border-radius:22px 22px 0 0;box-shadow:var(--sheet-shadow);max-height:92dvh;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;transform:translateY(105%);transition:transform .26s cubic-bezier(.2,.8,.2,1);max-width:560px;margin:0 auto;padding:0 1.1rem calc(1rem + env(safe-area-inset-bottom));}
+  .odetail.show{transform:none;}
+  .odetail .sheet-grip{margin:.55rem auto .2rem;}
+  .od-head{position:absolute;top:1.6rem;right:1.6rem;z-index:2;}
+  .od-head .icon-btn{background:rgba(255,255,255,.92);box-shadow:0 1px 4px rgba(0,0,0,.15);border-radius:50%;}
+  .od-head .icon-btn svg{stroke:#3a3a36;}
+  .od-img{position:relative;display:grid;place-items:center;height:min(24dvh,200px);margin-top:.5rem;background:#fff;border-radius:18px;overflow:hidden;box-shadow:0 0 0 1px var(--line);}
+  .od-img img:not(.slogo){position:absolute;inset:0;width:100%;height:100%;object-fit:contain;padding:5%;box-sizing:border-box;}
+  .od-img .pct{z-index:1;}
+  .od-img .oimg.none{font-size:3.4rem;width:100%;height:100%;display:grid;place-items:center;background:var(--deal-bg);}
+  .od-img .pct{position:absolute;left:.7rem;top:.7rem;font-size:1rem;font-weight:800;background:var(--urgent);color:#fff;border-radius:9px;padding:.15rem .55rem;}
+  .od-store{display:flex;align-items:center;gap:.4rem;margin:.7rem 0 .15rem;font-size:.9rem;font-weight:600;}
+  .od-store .slogo{width:22px;height:22px;}
+  .od-name{font-size:1.3rem;font-weight:700;line-height:1.25;margin:0;overflow-wrap:anywhere;}
+  .od-facts{display:flex;flex-wrap:wrap;gap:.35rem;margin:.55rem 0 0;}
+  .od-facts span{font-size:.82rem;background:var(--bg-alt);border:1px solid var(--line);border-radius:99px;padding:.2rem .6rem;color:var(--ink);}
+  .od-facts .ends-today{border-color:color-mix(in srgb, var(--urgent) 40%, var(--line));}
+  .od-price{display:flex;align-items:baseline;flex-wrap:wrap;gap:.2rem .6rem;margin:.6rem 0 0;}
+  .od-price .pr{font-size:1.8rem;font-weight:800;color:var(--urgent);font-variant-numeric:tabular-nums;}
+  .od-price .was{font-size:.95rem;color:var(--muted);text-decoration:line-through;}
+  .od-price .sv{font-size:.9rem;font-weight:700;color:var(--positive);}
+  .od-price .mb{font-size:.9rem;font-weight:700;color:var(--deal-ink);}
+  .od-list{margin:.8rem 0 .6rem;padding:.75rem .85rem;border-radius:14px;background:var(--bg-alt);border:1px solid var(--line);}
+  .od-list .l{font-size:.74rem;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);margin-bottom:.45rem;}
+  .od-row{display:flex;align-items:center;gap:.5rem;}
+  .od-row input{flex:1;min-width:0;height:46px;margin:0;background:var(--bg);}
+  .od-qty{display:flex;align-items:center;flex:none;border:1.5px solid var(--line);border-radius:12px;background:var(--bg);}
+  .od-qty button{width:40px;height:43px;border:none;background:none;font-size:1.3rem;font-weight:700;color:var(--ink);}
+  .od-qty b{min-width:1.6rem;text-align:center;font-variant-numeric:tabular-nums;}
+  .od-list .s{font-size:.82rem;color:var(--muted);margin-top:.45rem;}
+  .odetail .btns{position:sticky;bottom:calc(-1rem - env(safe-area-inset-bottom));margin:0 -1.1rem;padding:.6rem 1.1rem calc(.7rem + env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--line);z-index:2;}
+  .odetail .btn.od-add{height:56px;font-size:1.08rem;}
+  .odetail .btn.od-watch{flex:none;width:auto;padding:0 1rem;}
+  .odetail .btn.od-watch.on{background:var(--deal-bg);}
+  /* "Se tilbud" fra banneret: hvert tilbud med billede, så man ser hvad man vælger */
+  .dpick{display:flex;align-items:center;gap:.7rem;width:100%;border:none;border-top:1px solid var(--line);background:var(--bg-alt);padding:.55rem .8rem;text-align:left;}
+  .dpick:first-child{border-top:none;}
+  .dpick .oimg{width:56px;height:56px;border-radius:10px;object-fit:contain;background:#fff;flex:none;box-shadow:0 0 0 1px rgba(0,0,0,.06);}
+  .dpick .oimg.none{display:grid;place-items:center;font-size:1.3rem;background:var(--deal-bg);}
+  .dpick .m{flex:1;min-width:0;}
+  .dpick .it{display:block;font-size:.76rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.03em;}
+  .dpick .n{display:block;font-size:.95rem;font-weight:600;line-height:1.25;overflow-wrap:anywhere;}
+  .dpick .s{display:flex;align-items:center;gap:.3rem;font-size:.78rem;color:var(--muted);margin-top:.1rem;}
+  .dpick .p{flex:none;text-align:right;font-weight:700;font-variant-numeric:tabular-nums;}
+  .dpick .p small{display:block;font-weight:500;font-size:.72rem;color:var(--muted);text-decoration:line-through;}
+  .owrap .dpick{flex:1;min-width:0;}
+  .dtoggle{flex:none;width:58px;border:none;background:transparent;display:grid;place-items:center;}
+  .dtoggle .pick-box{width:30px;height:30px;font-size:1rem;}
+  .dtoggle.picked .pick-box{background:var(--positive);border-color:var(--positive);}
+  .owrap:has(.dtoggle:not(.picked)) .dpick{opacity:.5;}
   /* Mere luft (Runes ønske 19. dec): større rækker, blødere streger, mere afstand mellem grupper */
   .item{min-height:60px;padding:.55rem .4rem .55rem .9rem;gap:.75rem;border-top-color:color-mix(in srgb, var(--line) 55%, transparent);}
   .name{font-size:1.04rem;}
@@ -532,6 +591,8 @@
   <div class="sheet-head"><h3 id="sheetTitle"></h3><span class="sheet-saved" id="sheetSaved">✓ Gemt</span><button class="icon-btn" id="sheetClose" type="button" aria-label="Luk"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   <div class="sheet-body" id="sheetBody"></div>
 </div>
+<div class="scrim od-scrim" id="odScrim"></div>
+<div class="odetail" id="odetail" role="dialog" aria-modal="true" aria-label="Tilbud"></div>
 <div class="toast" id="toast"><span id="toastText"></span><button id="toastAction" type="button"></button></div>
 
 <script>
@@ -1424,8 +1485,9 @@ function renderSuggestions(){
   rows.length = 0; rows.push(...rest);
   if(deals.length){
     html += rows.slice(0, 2).join('');
-    html += `<div class="sugg-head">🏷️ På tilbud nu<span class="credit">tryk = på listen</span></div>`;
-    html += deals.slice(0, 3).map(o => offerRowHTML(o, {attr: 'data-osugg'})).join('');
+    html += `<div class="sugg-head">🏷️ På tilbud nu<span class="credit">tryk = se tilbuddet · ＋ = på listen</span></div>`;
+    const dkeys = onListKeys();
+    html += deals.slice(0, 3).map(o => offerRowHTML(o, {attr: 'data-osugg', quick: true, onList: dkeys.has(keyOf(offerItemName(p.name, o)))})).join('');
     if(deals.length > 3) html += `<button class="orow more" data-oall type="button">Se alle ${deals.length} tilbud på "${esc(p.name)}" ›</button>`;
     html += rows.slice(2).join('');
   } else html = rows.join('');
@@ -1470,8 +1532,20 @@ $('suggest').addEventListener('click', e => {
   const st = at.store !== undefined ? at.store : store;
   if(b.hasAttribute('data-oall')){ addInput.blur(); openOffers(last.name); return; }
   if(b.dataset.goto){ addInput.value = ''; renderSuggestions(); addInput.blur(); $('addbar').classList.remove('typing'); flashItem(b.dataset.goto); return; }
-  if(b.hasAttribute('data-osugg')){
+  if(b.hasAttribute('data-osugg') && !b.dataset.oquick){
+    // Tryk på rækken = se tilbuddet først. Intet lægges på, før man trykker "Læg på listen" (Rune 20. dec)
     const o = offers.find(x => String(x.id) === b.dataset.offer); if(!o) return;
+    addInput.blur();
+    openOfferDetail(o, {q: last.name, qty: last.qty || '', after: row => {
+      if(!row) return;
+      const pre = store ? store + ': ' : '';
+      addInput.value = pre + (parts.length ? parts.join(',') + ', ' : '');
+      renderSuggestions();
+    }});
+    return;
+  }
+  if(b.dataset.oquick){
+    const o = offers.find(x => String(x.id) === b.dataset.oquick); if(!o) return;
     if(navigator.vibrate) navigator.vibrate(10);
     addOffer(o, last.name, last.qty || '');
   }
@@ -1624,8 +1698,8 @@ const offerNote = o => `🏷️ ${o.name}${o.quantity_label ? ' · ' + o.quantit
 const onListKeys = () => new Set(listItems(currentList().id).filter(i => !i.checked).map(i => keyOf(i.name)));
 
 // Ét tryk: læg varen på listen med butik, tilbudspris og produktet i noten. Fortryd i 5 sek.
-function addOffer(o, q, qty = ''){
-  const name = offerItemName(q, o);
+function addOffer(o, q, qty = '', nameOverride = ''){
+  const name = nameOverride.trim() ? capitalize(nameOverride.trim()) : offerItemName(q, o);
   const store = chainStore(o.chain_slug);
   const price = o.price != null ? o.price / 100 : null;
   const list_id = currentList().id;
@@ -1642,13 +1716,101 @@ function addOffer(o, q, qty = ''){
   return row;
 }
 
+/* ---------- Se tilbuddet, før det lægges på (Rune 20. dec) ----------
+   Tryk på et tilbud = stort billede, hele navnet, butik, mængde, pris og hvordan det kommer til at stå på listen.
+   Intet gemmes, før man selv trykker "Læg på listen". Lukker man, sker der ingenting. ＋ ved tilbuddet er stadig den hurtige vej. */
+function closeOfferDetail(){
+  $('odetail').classList.remove('show'); $('odScrim').classList.remove('show');
+  if(document.activeElement && $('odetail').contains(document.activeElement)) document.activeElement.blur();
+}
+// item: vælg tilbuddet til en vare, der allerede står på listen. after(row) kaldes efter "Læg på listen".
+function openOfferDetail(o, {q = '', qty = '', item = null, after = null} = {}){
+  const el = $('odetail');
+  const c = chainOf(o.chain_slug), p = offerPct(o), m = offerMulti(o), u = offerUntil(o.offer_ends);
+  const q0 = q && tokensOf(q).some(w => w.length >= 3) ? q : shortOfferName(o);
+  const name0 = item ? item.name : offerItemName(q0, o);
+  const qtxt = String(qty || '').trim();
+  let n = /^\d+$/.test(qtxt) ? Math.max(1, parseInt(qtxt, 10)) : 1;
+  const img = o.image_url ? `<img src="${esc(o.image_url)}" alt="" onerror="offerImgFail(this)">` : '<span class="oimg none">🏷️</span>';
+  const brand = o.brand && !o.name.toLowerCase().includes(o.brand.toLowerCase()) ? o.brand : '';
+  const facts = [brand && `<span>${esc(brand)}</span>`, o.quantity_label && `<span>📦 ${esc(o.quantity_label)}</span>`,
+    o.unit_price_label && `<span>⚖️ ${esc(o.unit_price_label)}</span>`, OFFER_CATS[o.category] && `<span>${esc(OFFER_CATS[o.category])}</span>`,
+    u && `<span${o.offer_ends === todayIso() ? ' class="ends-today"' : ''}>🗓️ ${esc(capitalize(u))}</span>`].filter(Boolean).join('');
+  el.innerHTML = `<div class="sheet-grip"></div>
+    <div class="od-head"><button class="icon-btn" type="button" data-odclose aria-label="Luk"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="od-img">${img}${p ? `<span class="pct">−${p}%</span>` : ''}</div>
+    <div class="od-store">${chainLogo(c.name)}<span>${esc(c.name)}</span></div>
+    <h3 class="od-name">${esc(o.name)}</h3>
+    ${facts ? `<div class="od-facts">${facts}</div>` : ''}
+    <div class="od-price"><span class="pr">${esc(okr(o.price))}</span>${saving(o) ? `<span class="was">${esc(okr(o.normal_price))}</span><span class="sv">spar ${esc(okr(saving(o)))}</span>` : ''}${m ? `<span class="mb">${esc(m)}</span>` : ''}</div>
+    <div class="od-list"><div class="l">${item ? 'Vælges til varen på listen' : `Sådan kommer den på ${esc(currentList().name)}`}</div>
+      ${item ? `<div class="od-row"><b>${esc(item.name)}${item.qty ? ` · ${esc(item.qty)}` : ''}</b></div>`
+        : `<div class="od-row"><input class="search" id="odName" type="text" value="${esc(name0)}" autocomplete="off" enterkeyhint="done" aria-label="Navn på listen">
+           <div class="od-qty" aria-label="Antal"><button type="button" data-q="-1" aria-label="Færre">−</button><b id="odN">${n}</b><button type="button" data-q="1" aria-label="Flere">+</button></div></div>`}
+      <div class="s" id="odSum"></div></div>
+    <div class="btns"><button class="btn od-add" id="odAdd" type="button"></button><button class="btn secondary od-watch" id="odWatch" type="button"></button></div>
+    `;
+  const nameNow = () => item ? item.name : (el.querySelector('#odName').value.trim() || name0);
+  const onList = () => item || state.items.find(i => i.list_id === currentList().id && !i.checked && keyOf(i.name) === keyOf(nameNow()));
+  const qtyNow = () => n > 1 ? String(n) : (/^\d+$/.test(qtxt) ? '' : qtxt);
+  const paint = () => {
+    const ex = onList();
+    el.querySelector('#odAdd').textContent = item ? '✓ Vælg dette tilbud' : ex ? `✓ Vælg til ${nameNow()}` : '＋ Læg på listen';
+    el.querySelector('#odSum').innerHTML = `${chainLogo(c.name)} ${esc(c.name)} · ${esc(okr(o.price))}${!item && qtyNow() ? ` · ${esc(qtyNow())} stk` : ''}`
+      + (ex && !item ? ' · står allerede på listen, så butik og pris sættes på den' : '');
+    const w = watchOf(o), wb = el.querySelector('#odWatch');
+    wb.textContent = w ? '🔔 Overvåget' : '🔔 Overvåg'; wb.classList.toggle('on', !!w); wb.disabled = false;
+    if(!item) el.querySelector('#odN').textContent = n;
+  };
+  paint();
+  el.onclick = async e => {
+    if(e.target.closest('[data-odclose]')){ closeOfferDetail(); return; }
+    const qb = e.target.closest('[data-q]');
+    if(qb){ n = Math.max(1, Math.min(99, n + Number(qb.dataset.q))); if(navigator.vibrate) navigator.vibrate(6); paint(); return; }
+    if(e.target.closest('#odWatch')){
+      const wb = el.querySelector('#odWatch'); if(wb.disabled) return;
+      wb.disabled = true; await toggleWatch(o, q, () => { paint(); after && after(null); }); return;
+    }
+    if(e.target.closest('#odAdd')){
+      if(navigator.vibrate) navigator.vibrate(10);
+      let row;
+      if(item){
+        const prev = {store: item.store, price: item.price, note: item.note};
+        const store = chainStore(o.chain_slug);
+        updateItem(item.id, {store, price: o.price != null ? o.price / 100 : null, note: offerNote(o)});
+        showToast(`${item.name} → ${store} ${okr(o.price)}`, 'Fortryd', () => updateItem(item.id, prev));
+        row = item;
+      } else {
+        const typed = el.querySelector('#odName').value.trim();
+        row = addOffer(o, q0, qtyNow(), typed && typed !== name0 ? typed : '');
+      }
+      closeOfferDetail();
+      after && after(row);
+    }
+  };
+  el.oninput = e => { if(e.target.id === 'odName') paint(); };
+  el.onkeydown = e => { if(e.key === 'Enter' && e.target.id === 'odName') e.target.blur(); if(e.key === 'Escape') closeOfferDetail(); };
+  el.scrollTop = 0;
+  $('odScrim').classList.add('show'); el.classList.add('show');
+}
+$('odScrim').addEventListener('click', closeOfferDetail);
+// Træk ned i toppen for at lukke (som de andre ark)
+(function(){
+  const el = $('odetail'); let y0 = null, dy = 0;
+  el.addEventListener('touchstart', e => { if(el.scrollTop > 0 || !e.target.closest('.sheet-grip,.od-head,.od-img')) return; y0 = e.touches[0].clientY; dy = 0; el.style.transition = 'none'; }, {passive: true});
+  el.addEventListener('touchmove', e => { if(y0 === null) return; dy = Math.max(0, e.touches[0].clientY - y0); el.style.transform = `translateY(${dy}px)`; }, {passive: true});
+  const end = () => { if(y0 === null) return; y0 = null; el.style.transition = ''; el.style.transform = ''; if(dy > 100) closeOfferDetail(); };
+  el.addEventListener('touchend', end); el.addEventListener('touchcancel', end);
+})();
+
 window.offerImgFail = img => { const sp = document.createElement('span'); sp.className = 'oimg none'; sp.textContent = '🏷️'; img.replaceWith(sp); };
 // Én række: billede, navn, butik + logo, pris med førpris, rabat og hvor længe
 function offerRowHTML(o, opts = {}){
   const c = chainOf(o.chain_slug), p = offerPct(o), m = offerMulti(o), u = offerUntil(o.offer_ends);
   const logo = chainLogo(c.name);
   const img = o.image_url ? `<img class="oimg" src="${esc(o.image_url)}" alt="" loading="lazy" onerror="offerImgFail(this)">` : '<span class="oimg none">🏷️</span>';
-  const right = opts.add ? `<span class="oadd" aria-hidden="true">${opts.onList ? '✓' : '＋'}</span>` : '';
+  // opts.quick: rækken åbner detaljerne (›), ＋ ved siden af lægger på med det samme
+  const right = opts.quick ? '<span class="omore" aria-hidden="true">›</span>' : opts.add ? `<span class="oadd" aria-hidden="true">${opts.onList ? '✓' : '＋'}</span>` : '';
   const row = `<button type="button" class="orow${opts.onList ? ' on-list' : ''}" ${opts.attr || ''} data-offer="${esc(o.id)}">
     ${img}
     <span class="om"><span class="on">${esc(o.name)}</span>
@@ -1656,24 +1818,26 @@ function offerRowHTML(o, opts = {}){
     <span class="op"><span class="pr">${esc(okr(o.price))}</span>${saving(o) ? `<span class="was">${esc(okr(o.normal_price))}</span>` : ''}${p ? `<span class="pct">−${p}%</span>` : ''}${m ? `<span class="mb">${esc(m)}</span>` : ''}</span>
     ${right}
   </button>`;
+  if(opts.quick) return `<div class="owrap${opts.onList ? ' on-list' : ''}">${row}<button type="button" class="oquick" data-oquick="${esc(o.id)}" ${opts.attr || ''} aria-label="${esc(opts.quickLabel || 'Læg på listen med det samme')}: ${esc(o.name)}">${opts.onList ? '✓' : '＋'}</button></div>`;
   if(!opts.watch) return row;
   const w = watchOf(o);
   return `<div class="owrap">${row}<button type="button" class="owatch${w ? ' on' : ''}" data-watch="${esc(o.id)}" aria-label="${w ? `Overvåget (${esc(w.term)}) — tryk for at fjerne` : `Overvåg ${esc(o.name)}`}">🔔</button></div>`;
 }
 
-// Billedkort i arket 🏷️ Tilbud: hele kortet = læg på listen, 🔔 i hjørnet = overvåg
+// Billedkort i arket 🏷️ Tilbud: kortet = se tilbuddet (detaljer), ＋ nederst = hurtigt på listen, 🔔 i hjørnet = overvåg
 function offerCardHTML(o, opts = {}){
   const c = chainOf(o.chain_slug), p = offerPct(o), m = offerMulti(o), u = offerUntil(o.offer_ends);
   const img = o.image_url ? `<img src="${esc(o.image_url)}" alt="" loading="lazy" onerror="offerImgFail(this)">` : '<span class="oimg none">🏷️</span>';
   const w = watchOf(o);
   return `<div class="ocard${opts.onList ? ' on-list' : ''}">
-    <button type="button" class="ocm" data-offer="${esc(o.id)}" ${opts.attr || ''} aria-label="Læg ${esc(o.name)} på listen">
+    <button type="button" class="ocm" data-offer="${esc(o.id)}" ${opts.attr || ''} aria-label="Se ${esc(o.name)}">
       <span class="oci">${img}${p ? `<span class="pct">−${p}%</span>` : ''}${chainLogo(c.name).replace('class="slogo', 'class="slogo ologo')}</span>
       <span class="on">${esc(o.name)}</span>
       <span class="os"><b>${esc(c.name)}</b>${o.quantity_label ? ' · ' + esc(o.quantity_label) : ''}</span>
       <span class="os${o.offer_ends === todayIso() ? ' ends-today' : ''}">${esc(m || u || '')}</span>
-      <span class="ocp"><span class="pr">${esc(okr(o.price))}</span>${saving(o) ? `<span class="was">${esc(okr(o.normal_price))}</span>` : ''}<span class="oadd" aria-hidden="true">${opts.onList ? '✓' : '＋'}</span></span>
+      <span class="ocp"><span class="pr">${esc(okr(o.price))}</span>${saving(o) ? `<span class="was">${esc(okr(o.normal_price))}</span>` : ''}</span>
     </button>
+    <button type="button" class="oquick" data-oquick="${esc(o.id)}" ${opts.attr || ''} aria-label="Læg ${esc(o.name)} på listen med det samme">${opts.onList ? '✓' : '＋'}</button>
     <button type="button" class="owatch${w ? ' on' : ''}" data-watch="${esc(o.id)}" aria-label="${w ? `Overvåget (${esc(w.term)}) — tryk for at fjerne` : `Overvåg ${esc(o.name)}`}">🔔</button>
   </div>`;
 }
@@ -1689,10 +1853,44 @@ function dealBannerHTML(open){
   const names = d.slice(0, 3).map(x => x.it.name).join(', ') + (d.length > 3 ? ` +${d.length - 3}` : '');
   return `<button type="button" class="deal-banner" id="dealAll"><span class="e">🏷️</span>
     <span class="t"><b>${d.length} ${d.length === 1 ? 'vare' : 'varer'} på tilbud${save ? ` · spar ${esc(okr(save))}` : ''}</b>${esc(names)}</span>
-    <span class="go">Vælg ${d.length === 1 ? 'tilbuddet' : 'alle'}</span></button>`;
+    <span class="go">Se ${d.length === 1 ? 'tilbuddet' : 'tilbud'}</span></button>`;
 }
-function chooseAllDeals(){
+// Banneret viser først hvilke produkter der vælges (Rune 20. dec): billede, hele navnet, butik og pris pr. vare.
+// Fjern flueben ved dem man ikke vil have. Tryk på billedet/navnet = se tilbuddet stort.
+function reviewDeals(){
   const d = pendingDeals(listItems(currentList().id).filter(i => !i.checked)); if(!d.length) return;
+  const picked = new Set(d.map((x, k) => k));
+  const row = ({it, o}, k) => {
+    const c = chainOf(o.chain_slug);
+    const img = o.image_url ? `<img class="oimg" src="${esc(o.image_url)}" alt="" loading="lazy" onerror="offerImgFail(this)">` : '<span class="oimg none">🏷️</span>';
+    return `<div class="owrap"><button type="button" class="dpick" data-dsee="${k}" aria-label="Se ${esc(o.name)}">${img}
+      <span class="m"><span class="it">${esc(it.name)}</span><span class="n">${esc(o.name)}</span>
+      <span class="s">${chainLogo(c.name)}<b>${esc(c.name)}</b>${o.quantity_label ? ` · ${esc(o.quantity_label)}` : ''}</span></span>
+      <span class="p">${esc(okr(o.price))}${saving(o) ? `<small>${esc(okr(o.normal_price))}</small>` : ''}</span></button>
+      <button type="button" class="dtoggle${picked.has(k) ? ' picked' : ''}" data-dpick="${k}" aria-pressed="${picked.has(k)}" aria-label="Vælg ${esc(o.name)}"><span class="pick-box">${picked.has(k) ? '✓' : ''}</span></button></div>`;
+  };
+  const btn = () => picked.size ? `Vælg ${picked.size} tilbud` : 'Vælg mindst ét';
+  openSheet('🏷️ Tilbud på din liste', `
+    <p class="muted" style="margin:0 .2rem .7rem;">Sådan ser tilbuddene ud. Fjern ✓ ved dem, du ikke vil have. Tryk på et for at se det stort.</p>
+    <div class="menu-list" id="dList">${d.map(row).join('')}</div>
+    <div class="btns"><button class="btn" id="dGo" type="button">${btn()}</button></div>
+    <p class="ocredit">Data fra Prej (prej.dk)</p>`, body => {
+    const redraw = () => { body.querySelector('#dList').innerHTML = d.map(row).join(''); body.querySelector('#dGo').textContent = btn(); };
+    body.querySelector('#dList').addEventListener('click', e => {
+      const t = e.target.closest('[data-dpick]');
+      if(t){ const k = +t.dataset.dpick; if(picked.has(k)) picked.delete(k); else picked.add(k); if(navigator.vibrate) navigator.vibrate(6); redraw(); return; }
+      const v = e.target.closest('[data-dsee]');
+      if(v){ const x = d[+v.dataset.dsee]; openOfferDetail(x.o, {item: x.it, after: r => { if(r){ picked.delete(+v.dataset.dsee); d.splice(+v.dataset.dsee, 1); const keep = [...picked].map(k => k > +v.dataset.dsee ? k - 1 : k); picked.clear(); keep.forEach(k => picked.add(k)); if(!d.length) closeSheet(); else redraw(); } }}); }
+    });
+    body.querySelector('#dGo').addEventListener('click', () => {
+      if(!picked.size) return;
+      chooseAllDeals(d.filter((x, k) => picked.has(k)));
+      closeSheet();
+    });
+  });
+}
+function chooseAllDeals(d){
+  if(!d || !d.length) return;
   const prev = d.map(({it}) => ({id: it.id, store: it.store, price: it.price, note: it.note}));
   for(const {it, o} of d){
     const store = chainStore(o.chain_slug);
@@ -1783,8 +1981,8 @@ function openItemOffers(id){
   const it = state.items.find(i => i.id === id); if(!it) return;
   const list = offerMatches(it.name, it.store, 30, 0);
   openSheet(`🏷️ Tilbud på ${it.name}`, list.length
-    ? `<p class="muted" style="margin:0 .2rem .7rem;">Tryk på et tilbud for at vælge det. Butik og pris sættes på varen.</p>
-       <div class="menu-list" id="ioList">${list.map(o => offerRowHTML(o)).join('')}</div>
+    ? `<p class="muted" style="margin:0 .2rem .7rem;">Tryk på et tilbud for at se det. ＋ vælger det med det samme: butik og pris sættes på varen.</p>
+       <div class="menu-list" id="ioList">${list.map(o => offerRowHTML(o, {quick: true, quickLabel: 'Vælg tilbuddet', onList: offerNote(o) === it.note})).join('')}</div>
        <div class="btns"><button class="btn secondary" id="ioAll" type="button">Søg i alle tilbud</button></div>
        <p class="ocredit">Data fra Prej (prej.dk)</p>`
     : `<p class="muted">Ingen tilbud på ${esc(it.name)} lige nu.</p><div class="btns"><button class="btn secondary" id="ioAll" type="button">Søg i alle tilbud</button></div>`,
@@ -1792,8 +1990,9 @@ function openItemOffers(id){
     const all = body.querySelector('#ioAll'); if(all) all.addEventListener('click', () => openOffers(it.name));
     const list = body.querySelector('#ioList'); if(!list) return; // (arkets body genbruges — lyt kun på listen)
     list.addEventListener('click', e => {
-      const b = e.target.closest('[data-offer]'); if(!b) return;
-      const o = offers.find(x => String(x.id) === b.dataset.offer); if(!o) return;
+      const b = e.target.closest('[data-oquick],[data-offer]'); if(!b) return;
+      const o = offers.find(x => String(x.id) === (b.dataset.oquick || b.dataset.offer)); if(!o) return;
+      if(!b.dataset.oquick){ openOfferDetail(o, {item: it, after: row => { if(row) closeSheet(); }}); return; }
       const prev = {store: it.store, price: it.price, note: it.note};
       const store = chainStore(o.chain_slug);
       updateItem(it.id, {store, price: o.price != null ? o.price / 100 : null, note: offerNote(o)});
@@ -1880,7 +2079,7 @@ function openOffers(q0 = ''){
     <div id="oChips">${chipsHTML()}</div>
     <div class="${listClass()}" id="oList">${draw()}</div>
     <div id="oFoot">${footHTML()}</div>
-    <p class="ocredit">Tryk på et tilbud for at lægge det på ${esc(currentList().name)} · 🔔 = overvåg · Data fra Prej (prej.dk)</p>`, body => {
+    <p class="ocredit">Tryk på et tilbud for at se det · ＋ = på ${esc(currentList().name)} med det samme · 🔔 = overvåg · Data fra Prej (prej.dk)</p>`, body => {
     const redraw = () => {
       body.querySelector('#oList').className = listClass();
       body.querySelector('#oList').innerHTML = draw();
@@ -1928,11 +2127,12 @@ function openOffers(q0 = ''){
         if(await deleteWatch(w.id)){ redraw(); showToast(`Overvåger ikke ${w.term} længere`, 'Fortryd', async () => { await insertWatch(w.term); redraw(); }); }
         return;
       }
-      const b = e.target.closest('[data-offer]'); if(!b) return;
-      const o = offers.find(x => String(x.id) === b.dataset.offer); if(!o) return;
-      if(navigator.vibrate) navigator.vibrate(10);
-      addOffer(o, b.dataset.term || (q && tokensOf(q).some(w => w.length >= 3) ? q : shortOfferName(o)));
-      redraw();
+      const b = e.target.closest('[data-oquick],[data-offer]'); if(!b) return;
+      const o = offers.find(x => String(x.id) === (b.dataset.oquick || b.dataset.offer)); if(!o) return;
+      const term = b.dataset.term || (q && tokensOf(q).some(w => w.length >= 3) ? q : shortOfferName(o));
+      // ＋ = på listen med det samme. Kortet = se tilbuddet først (Rune 20. dec). Arket bag ved bliver stående.
+      if(b.dataset.oquick){ if(navigator.vibrate) navigator.vibrate(10); addOffer(o, term); redraw(); return; }
+      openOfferDetail(o, {q: term, after: redraw});
     });
   });
 }
@@ -2019,7 +2219,7 @@ function toggleWithAnimation(row, id){
 }
 
 $('main').addEventListener('click', e => {
-  if(e.target.closest('#dealAll')){ chooseAllDeals(); return; }
+  if(e.target.closest('#dealAll')){ reviewDeals(); return; }
   const edit = e.target.closest('[data-edit]');
   if(edit){ openItemSheet(edit.dataset.edit); return; }
   const otag = e.target.closest('[data-offers]');
@@ -3134,10 +3334,10 @@ function openHelp(){
       <div class="menu-item"><span class="e">🏪</span><span class="t"><b>Rema: boller, æbler</b> eller <b>mælk @netto</b><small>Læg varer til en bestemt butik. Appen husker, hvor I plejer at købe varen. Ret butik under ⋯</small></span></div>
       <div class="menu-item"><span class="e">🏬</span><span class="t">Kategorier<small>Menu → Kategorier: lav egne, omdøb og sorter efter butikken. Forkert kategori? ⋯ på varen → vælg ny, så huskes den</small></span></div>
       <div class="menu-item"><span class="e">🏷</span><span class="t">Billigste pris<small>Under ⋯ på en vare: notér pris + mængde, så beregnes kilo-/literprisen og den billigste huskes</small></span></div>
-      <div class="menu-item"><span class="e">🏷️</span><span class="t">Tilbud<small>Skriv en vare, så står dagens tilbud fra Rema, Netto, SuperBrugsen og Bilka under forslagene. Ét tryk lægger varen på listen med butik og pris. 🏷️ under en vare betyder, at den er på tilbud — tryk for at vælge et andet</small></span></div>
+      <div class="menu-item"><span class="e">🏷️</span><span class="t">Tilbud<small>Skriv en vare, så står dagens tilbud fra Rema, Netto, SuperBrugsen og Bilka under forslagene. Tryk på et tilbud for at se det stort (billede, mængde, pris) og læg det på med "Læg på listen". ＋ ved tilbuddet lægger det på med det samme. 🏷️ under en vare betyder, at den er på tilbud — tryk for at vælge et andet</small></span></div>
       <div class="menu-item"><span class="e">👉</span><span class="t">Swipe<small>Træk en vare til højre = købt, til venstre = slet (Fortryd i 5 sek.)</small></span></div>
       <div class="menu-item"><span class="e">🎨</span><span class="t">Farvetemaer<small>Vælg farver under ☰ → Udseende: Terrakotta, Hav, Skov, Lavendel, Rosa eller Skifer</small></span></div>
-      <div class="menu-item"><span class="e">🔔</span><span class="t">Overvågede varer<small>Tryk 🔔 ved et tilbud i 🏷️ Tilbud for at overvåge varen. Under 🔔 Overvågede står de overvågede varer, der er på tilbud: ét tryk lægger dem i kurven. ✏️ retter søgeordet. Listen er fælles med dashboardet</small></span></div>
+      <div class="menu-item"><span class="e">🔔</span><span class="t">Overvågede varer<small>Tryk 🔔 ved et tilbud i 🏷️ Tilbud for at overvåge varen. Under 🔔 Overvågede står de overvågede varer, der er på tilbud: tryk = se tilbuddet, ＋ = i kurven med det samme. ✏️ retter søgeordet. Listen er fælles med dashboardet</small></span></div>
       <div class="menu-item"><span class="e">🛒</span><span class="t">Handl-knappen<small>Store knapper, kun varerne på skærmen, og skærmen holdes tændt mens du handler</small></span></div>
       <div class="menu-item"><span class="e">📱</span><span class="t">Føj til hjemmeskærm<small>Safari: Del → "Føj til hjemmeskærm". Så åbner den som en app</small></span></div>
     </div>`);
