@@ -1,8 +1,11 @@
-const CACHE_NAME = 'indkob-v15';
+const CACHE_NAME = 'indkob-v16';
+// Appens egne tekstfiler: tjekkes i baggrunden, hver gang appen åbnes
+const CODE_FILES = ['./index.html', './passkey.js', './bronimo-settings.js', './manifest.json'];
 const SHELL_FILES = [
-  './',
-  './index.html',
-  './manifest.json',
+  ...CODE_FILES,
+  './vendor/supabase-2.120.0.js',
+  './fonts/inter-latin.woff2',
+  './fonts/source-serif-4-latin.woff2',
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/stores/rema1000.dk.png',
@@ -12,14 +15,14 @@ const SHELL_FILES = [
   './icons/stores/foetex.dk.png',
   './icons/stores/bilka.dk.png',
   './icons/stores/jysk.dk.png',
-  './icons/stores/harald-nyborg.dk.png',
-  './passkey.js',
-  'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js'
+  './icons/stores/harald-nyborg.dk.png'
 ];
 
 self.addEventListener('install', event => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then(cache => cache.addAll(SHELL_FILES)).then(() => self.skipWaiting())
+    caches.open(CACHE_NAME)
+      .then(cache => cache.addAll(SHELL_FILES.map(f => new Request(f, { cache: 'reload' }))))
+      .then(() => self.skipWaiting())
   );
 });
 
@@ -31,25 +34,41 @@ self.addEventListener('activate', event => {
   );
 });
 
-// Netværk først (så man altid får nyeste udgave), cache som fallback — så listen kan åbnes
-// i butikken selv med dårlig dækning. Supabase-kald røres ikke; kun appens egne filer og supabase-js fra CDN.
+// Gemt kopi først, så appen åbner med det samme, også når nettet i butikken er svagt eller hænger.
+// Bagefter hentes koden i baggrunden. Er den ændret, gemmes alle filer samlet, og siden får besked ("Ny udgave er klar").
+// Supabase-kald røres ikke.
+let updating = null;
+function updateInBackground() {
+  if (!updating) updating = doUpdate().catch(() => {}).finally(() => { updating = null; });
+  return updating;
+}
+async function doUpdate() {
+  const cache = await caches.open(CACHE_NAME);
+  const fresh = await Promise.all(CODE_FILES.map(async f => {
+    const res = await fetch(f, { cache: 'no-cache' });
+    if (!res.ok) throw new Error(f);
+    const old = await cache.match(f);
+    return { f, res, changed: !old || await old.text() !== await res.clone().text() };
+  }));
+  if (!fresh.some(x => x.changed)) return;
+  await Promise.all(fresh.map(x => cache.put(x.f, x.res)));
+  for (const c of await self.clients.matchAll({ type: 'window' })) c.postMessage('indkob-ny-udgave');
+}
+
 self.addEventListener('fetch', event => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
-  const isShell = url.origin === self.location.origin || url.hostname === 'cdn.jsdelivr.net';
-  if (!isShell) return;
-
-  event.respondWith(
-    fetch(event.request)
-      .then(response => {
-        if (response.ok) {
-          const copy = response.clone();
-          caches.open(CACHE_NAME).then(cache => cache.put(event.request, copy));
-        }
-        return response;
-      })
-      .catch(() => caches.match(event.request).then(cached => cached || (event.request.mode === 'navigate' ? caches.match('./index.html') : undefined)))
-  );
+  if (url.origin !== self.location.origin) return;
+  const navigate = event.request.mode === 'navigate';
+  if (navigate) event.waitUntil(updateInBackground());
+  event.respondWith((async () => {
+    const cache = await caches.open(CACHE_NAME);
+    const cached = await cache.match(navigate ? './index.html' : event.request);
+    if (cached) return cached;
+    const response = await fetch(event.request);
+    if (response.ok && !navigate) cache.put(event.request, response.clone());
+    return response;
+  })());
 });
 
 // ---------- Push-notifikationer ----------
