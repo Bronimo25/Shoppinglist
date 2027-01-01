@@ -1,4 +1,4 @@
-const CACHE_NAME = 'indkob-v16';
+const CACHE_NAME = 'indkob-v17';
 // Appens egne tekstfiler: tjekkes i baggrunden, hver gang appen åbnes
 const CODE_FILES = ['./index.html', './passkey.js', './bronimo-settings.js', './manifest.json'];
 const SHELL_FILES = [
